@@ -22,7 +22,7 @@
 // Retry-After (https://docs.vast.ai/api-reference/rate-limits-and-errors). The last good
 // figures are kept and shown, labelled as such, rather than an error.
 
-import type { Extra, Provider, ProviderConfig, Snapshot } from "../types.ts";
+import type { Alert, Extra, Provider, ProviderConfig, Snapshot } from "../types.ts";
 import { extra, fetchJson, isObject, num, prop, snap, str, usd } from "./_util.ts";
 
 const API = "https://console.vast.ai/api";
@@ -189,13 +189,13 @@ async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
 
   const credit = num(user.json.credit) ?? num(user.json.balance);
   const extras: Extra[] = [extra("Balance", usd(credit))];
+  const threshold = num(user.json.autobill_threshold);
+  const amount = num(user.json.autobill_amount);
+  const autobill = threshold != null && threshold > 0 && amount != null && amount > 0;
 
   if ("perHour" in inst) {
     extras.push(extra("Spending", `${usd(inst.perHour)}/h · ${usd(inst.perHour * 24)}/day`));
     extras.push(extra("Instances", fleetText(inst)));
-    const threshold = num(user.json.autobill_threshold);
-    const amount = num(user.json.autobill_amount);
-    const autobill = threshold != null && threshold > 0 && amount != null && amount > 0;
     if (credit != null && autobill && credit <= threshold) {
       extras.push(extra("Auto top-up", `due now (+${usd(amount)})`));
     } else if (credit != null && inst.perHour > 0) {
@@ -234,15 +234,77 @@ async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
     }
   }
 
-  const fields = { account: str(user.json.email), extras, ledger };
+  const perHour = "perHour" in inst ? inst.perHour : null;
+  const { alerts, message } = vastAlerts({
+    credit,
+    perHour,
+    autobill,
+    billingFailed: user.json.billing_failed === true,
+  });
+
+  const fields = { account: str(user.json.email), extras, ledger, alerts, message };
   lastGood = { at: Date.now(), fields };
   return snap.ok(fields);
+}
+
+/** How close to $0 a balance without auto top-up may get before it is worth a toast. */
+const RUNS_OUT_ALERT_HOURS = 24;
+
+/**
+ * Toasts for the account. At $0 Vast.ai stops the instances and keeps charging for their disks
+ * until the data is deleted, so a failed automatic top-up, or a balance about to run dry with no
+ * top-up set, is worth interrupting for. With auto top-up working, the balance is refilled
+ * before it gets there, and a countdown would only be noise.
+ */
+export function vastAlerts(a: {
+  credit: number | null;
+  perHour: number | null;
+  autobill: boolean;
+  billingFailed: boolean;
+}): { alerts: Alert[]; message?: string } {
+  const hoursLeft = a.credit != null && a.credit > 0 && a.perHour ? a.credit / a.perHour : null;
+  if (a.billingFailed) {
+    const left = hoursLeft != null ? `, which lasts ${duration(hoursLeft)} at the current rate` : "";
+    return {
+      message: "Automatic top-up failed: add credit before the balance reaches $0.",
+      alerts: [
+        {
+          key: "billing-failed",
+          title: "Vast.ai: automatic top-up failed",
+          body: `Balance ${usd(a.credit)}${left}. At $0 your instances stop.`,
+        },
+      ],
+    };
+  }
+  if (a.credit != null && a.credit <= 0 && a.perHour) {
+    return {
+      alerts: [
+        {
+          key: "empty",
+          title: "Vast.ai credit is used up",
+          body: `Balance ${usd(a.credit)}. Your instances stop at $0; add credit to keep them.`,
+        },
+      ],
+    };
+  }
+  if (!a.autobill && hoursLeft != null && hoursLeft < RUNS_OUT_ALERT_HOURS) {
+    return {
+      alerts: [
+        {
+          key: "runs-out",
+          title: `Vast.ai credit runs out in ${duration(hoursLeft)}`,
+          body: `Balance ${usd(a.credit)} at ${usd(a.perHour)}/h. At $0 your instances stop; add credit or turn on auto top-up.`,
+        },
+      ],
+    };
+  }
+  return { alerts: [] };
 }
 
 const provider: Provider = {
   id: "vast",
   name: "Vast.ai",
-  help: "Prepaid GPU rental. Shows the credit balance, what your instances cost per hour (stopped ones still pay for their disk), and when the balance tops up or runs out at that rate.",
+  help: "Prepaid GPU rental. Shows the credit balance, what your instances cost per hour (stopped ones still pay for their disk), and when the balance tops up or runs out at that rate. Toasts if an automatic top-up fails, or if the balance will run out within a day with no auto top-up set.",
   fetch: fetchUsage,
   needsConfig: [
     {

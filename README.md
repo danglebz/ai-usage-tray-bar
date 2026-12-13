@@ -81,6 +81,7 @@ To launch without a terminal, double-click `Start AI Usage Tray.cmd` (or make a 
 - **Reorder** the cards by dragging one up or down; `Esc` mid-drag puts it back. From the keyboard, `Tab` to a card and press `Alt+↑` or `Alt+↓` to move it one place; a screen reader announces the new position. The order is remembered, and a provider switched off and on again keeps its place. **Reset card order** in the tray menu restores the default.
 - Settings apply as you change them — there is no Save button. A provider that is switched off shows only its name and switch; its fields come back when it is switched on.
 - **Notifications:** a Windows toast when any window reaches the threshold (default 90 %, `0` turns it off). Each limit is announced once per period: not again on every refresh, and not at all once it is already at 100 % — at that point there is nothing left to save.
+- **Money alerts:** Vast.ai also toasts when an automatic top-up fails, when the credit is used up while something still bills, or, with no auto top-up set, when the balance will run out within a day at the current rate. Each is announced once while it lasts, and the same `0` setting turns these off.
 - **Config** lives at `%APPDATA%\ai-usage-tray\config.json`. API keys are stored there in plain text, like the CLIs themselves do — keep the file to yourself.
 - **Terminal probe** without the GUI: `pnpm probe`, or `pnpm probe claude codex` for a subset. Handy when a provider misbehaves.
 

@@ -16,6 +16,7 @@ import {
   Tray,
   type NativeImage,
 } from "electron";
+import { pendingAlerts } from "./alerts.ts";
 import * as config from "./config.ts";
 import { demoResults } from "./demo.ts";
 import { ringIcon } from "./icon.ts";
@@ -50,6 +51,8 @@ let settingsRefreshTimer: NodeJS.Timeout | undefined;
 // out when a window enters this set and the entry is dropped once the window resets below the
 // threshold, so a window that stays high through many refreshes is announced once.
 const above = new Set<string>();
+// Provider alerts already toasted, keyed by provider and alert; see notifyAlerts.
+const alerted = new Set<string>();
 
 process.on("unhandledRejection", (e) => console.error("[unhandledRejection]", e instanceof Error ? e.stack : e));
 process.on("uncaughtException", (e) => console.error("[uncaughtException]", e.stack ?? e));
@@ -302,7 +305,10 @@ async function refresh(): Promise<void> {
     };
   }
   updateTray();
-  if (!DEMO) notifyThresholds();
+  if (!DEMO) {
+    notifyThresholds();
+    notifyAlerts();
+  }
   broadcast();
   if (SCREENSHOT && !screenshotDone) void debugScreenshot(SCREENSHOT);
 }
@@ -653,6 +659,24 @@ function notifyThresholds(): void {
   const n = new Notification({ title, body });
   n.on("click", () => showPopup());
   n.show();
+}
+
+/**
+ * Toasts for conditions a provider reports that no percentage expresses (a failed payment,
+ * credit about to run out). One toast per condition while it lasts, as with the thresholds,
+ * and the same switch: notifyAtPercent 0 turns these off too.
+ */
+function notifyAlerts(): void {
+  if (!(Number(cfg.notifyAtPercent) || 0) || !Notification.isSupported()) {
+    alerted.clear();
+    return;
+  }
+  for (const a of pendingAlerts(last.results, alerted)) {
+    if (process.env.AI_USAGE_DEBUG) console.log(`[alert] ${a.title}\n${a.body}`);
+    const n = new Notification({ title: a.title, body: a.body });
+    n.on("click", () => showPopup());
+    n.show();
+  }
 }
 
 function broadcast(): void {

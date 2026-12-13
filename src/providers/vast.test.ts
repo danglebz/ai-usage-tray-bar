@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import vast, { duration, resetVastCache } from "./vast.ts";
+import vast, { duration, resetVastCache, vastAlerts } from "./vast.ts";
 
 const KEY = "test-vast-key";
 const user = (body: Record<string, unknown>) => Response.json({ email: "you@example.com", ...body });
@@ -283,4 +283,61 @@ it("keeps the last billing figures when a billing endpoint is rate limited", asy
   const second = extrasOf(await vast.fetch({ apiKey: KEY }));
   expect(second["Top-ups (30 d)"]).toBe(first["Top-ups (30 d)"]);
   expect(second["Spent (30 d)"]).toBe(first["Spent (30 d)"]);
+});
+
+// --- Toasts ---
+
+it("alerts, and notes on the card, when an automatic top-up has failed", async () => {
+  serve(
+    () => user({ credit: 3.2, autobill_threshold: 5, autobill_amount: 10, billing_failed: true }),
+    () => instances([{ actual_status: "running", dph_total: 0.4 }]),
+  );
+  const result = await vast.fetch({ apiKey: KEY });
+  expect(result.status).toBe("ok");
+  expect(result.message).toMatch(/top-up failed/);
+  expect(result.alerts).toEqual([
+    {
+      key: "billing-failed",
+      title: "Vast.ai: automatic top-up failed",
+      body: "Balance $3.20, which lasts ~8 h at the current rate. At $0 your instances stop.",
+    },
+  ]);
+});
+
+it("raises no alert for a healthy account with auto top-up (the live shape)", async () => {
+  serve(
+    () => user({ balance: 0, credit: 11.87, autobill_threshold: 5, autobill_amount: 10, billing_failed: false }),
+    () => instances([{ actual_status: "exited", storage_total_cost: 0.037 }]),
+  );
+  const result = await vast.fetch({ apiKey: KEY });
+  expect(result.alerts).toEqual([]);
+  expect(result.message).toBeUndefined();
+});
+
+it.each([
+  [
+    "runs out within a day, no auto top-up",
+    { credit: 5, perHour: 0.5, autobill: false, billingFailed: false },
+    ["runs-out"],
+  ],
+  ["more than a day left, no auto top-up", { credit: 50, perHour: 0.5, autobill: false, billingFailed: false }, []],
+  ["low but auto top-up will refill it", { credit: 5, perHour: 0.5, autobill: true, billingFailed: false }, []],
+  ["used up while something still bills", { credit: 0, perHour: 0.5, autobill: true, billingFailed: false }, ["empty"]],
+  ["used up but nothing bills", { credit: 0, perHour: 0, autobill: false, billingFailed: false }, []],
+  ["nothing running", { credit: 2, perHour: 0, autobill: false, billingFailed: false }, []],
+  [
+    "top-up failed wins over the rest",
+    { credit: 0, perHour: 0.5, autobill: true, billingFailed: true },
+    ["billing-failed"],
+  ],
+])("vastAlerts: %s", (_name, input, keys) => {
+  expect(vastAlerts(input).alerts.map((a) => a.key)).toEqual(keys);
+});
+
+it("words the runs-out alert with the time, balance and rate", () => {
+  expect(vastAlerts({ credit: 5, perHour: 0.5, autobill: false, billingFailed: false }).alerts[0]).toEqual({
+    key: "runs-out",
+    title: "Vast.ai credit runs out in ~10 h",
+    body: "Balance $5.00 at $0.50/h. At $0 your instances stop; add credit or turn on auto top-up.",
+  });
 });
