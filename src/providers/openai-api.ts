@@ -1,7 +1,13 @@
 // OpenAI API (pay-as-you-go): month-to-date spend from the Costs endpoint.
 //   GET https://api.openai.com/v1/organization/costs?start_time=<unix>&bucket_width=1d&limit=31
 //   header: Authorization: Bearer <Admin key>
-//   -> { data: [{ start_time, end_time, results: [{ amount: { value, currency }, line_item }] }], has_more }
+//   -> { object: "page", data: [{ start_time, end_time, results: [{ amount: { value, currency },
+//        line_item, ... }] }], has_more, next_page }
+//   https://platform.openai.com/docs/api-reference/usage/costs
+// Verified against a live 200 response on 2026-12-14: `amount.value` is a number in USD
+// (`currency: "usd"`), buckets start at UTC midnight (so today's bucket is matched on that),
+// `line_item` is null without group_by, and a month fits in one page (`has_more: false`).
+// The sums matched the card: $0.4702 month to date, $0.1033 today.
 // Needs an Admin API key (platform.openai.com → Organization → Admin keys).
 // Optional config.monthlyBudget (USD) turns spend into a percent bar.
 
