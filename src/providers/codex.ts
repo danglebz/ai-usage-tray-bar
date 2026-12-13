@@ -8,9 +8,13 @@
 // Fallback when the API fails: the newest session log under ~/.codex/sessions carries
 // `rate_limits` on every token_count event (codex-rs/protocol RateLimitSnapshot).
 //
-// Verified 2026-09-12 against a live 200 response on a free ChatGPT plan: that plan has a
-// single 30-day primary_window and a null secondary_window, so a Plus/Pro account's 5-hour
-// and weekly pair has still not been seen here. credits/additional_rate_limits were null.
+// Verified against live 200 responses:
+//   - 2026-12-14, ChatGPT Plus: primary_window is the 5-hour limit (limit_window_seconds
+//     18000) and secondary_window the weekly one (604800). used_percent is a 0-100 number and
+//     reset_at is unix seconds. additional_rate_limits and code_review_rate_limit were null,
+//     credits.has_credits was false. The body also carries model_usage, spend_control,
+//     rate_limit_reached_type, promo and rate_limit_reset_credits, which the card doesn't read.
+//   - 2026-09-12, free plan: a single 30-day primary_window and a null secondary_window.
 
 import fs from "node:fs";
 import path from "node:path";
