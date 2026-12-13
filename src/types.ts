@@ -54,7 +54,20 @@ export interface Snapshot {
    * worth looking up, too long for the card. Rows read "label  value", e.g. "Dec 12  +$10.00".
    */
   ledger?: { title: string; rows: Extra[] };
+  /**
+   * Conditions worth a toast that no percentage expresses: a failed payment, money about to run
+   * out. Each is toasted once while it lasts, keyed by `key` within the provider, and can toast
+   * again after it has cleared.
+   */
+  alerts?: Alert[];
   fetchedAt: string;
+}
+
+export interface Alert {
+  /** Stable per condition, e.g. "billing-failed"; the toast repeats only after it has cleared. */
+  key: string;
+  title: string;
+  body: string;
 }
 
 /** A Snapshot stamped with the provider it came from and how long the fetch took. */
