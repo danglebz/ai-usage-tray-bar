@@ -357,7 +357,8 @@ async function renderSettings() {
     if (p.help) sec.append(el("div", { class: "help", text: p.help }));
     // Billing and spend pages from the provider's last refresh. They are where to go, not
     // figures to watch, so they sit here instead of on the card.
-    const links = state.results.find((r) => r.id === p.id)?.links ?? [];
+    const result = state.results.find((r) => r.id === p.id);
+    const links = result?.links ?? [];
     if (links.length) {
       sec.append(
         el(
@@ -365,6 +366,20 @@ async function renderSettings() {
           { class: "extras links" },
           ...links.map((x) =>
             el("span", {}, `${x.label}: `, x.url ? extLink(x.url, x.value) : el("b", { text: x.value })),
+          ),
+        ),
+      );
+    }
+    // A short dated list (e.g. recent top-ups): one row per entry, date left, amount right.
+    const ledger = result?.ledger;
+    if (ledger?.rows.length) {
+      sec.append(
+        el(
+          "div",
+          { class: "ledger" },
+          el("div", { class: "ledgerTitle", text: ledger.title }),
+          ...ledger.rows.map((r) =>
+            el("div", { class: "ledgerRow" }, el("span", { text: r.label }), el("span", { text: r.value })),
           ),
         ),
       );
