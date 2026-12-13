@@ -14,6 +14,14 @@ updates:
       # https://github.com/typescript-eslint/typescript-eslint/issues/10940 ships.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # Windows Smart App Control on the maintainer's machine blocks every Electron 45 build
+      # tried so far (45.2.2, 45.2.3, 45.3.0, 45.6.2: "An Application Control policy has
+      # blocked this file"), so a 45 bump would leave the app unable to start there. While a
+      # major is on offer Dependabot proposes only that, and the 44.x security patches never
+      # arrive. Ignoring the major brings them back. Lift this once a 45.x build is allowed:
+      # check with ELECTRON_RUN_AS_NODE=1 electron.exe -e "..." from PowerShell first.
+      - dependency-name: electron
+        update-types: [version-update:semver-major]
     groups:
       # One PR for the lint/format/test toolchain: these move together and never
       # reach users, so reviewing them separately is not worth the noise.
