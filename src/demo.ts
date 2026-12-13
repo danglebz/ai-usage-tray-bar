@@ -27,10 +27,10 @@ export function demoResults(): ProviderResult[] {
         monthlyProgress("Month requests (UTC)", 4200, 10000),
         win("veo-3.1 · requests/min · global", 40, null, { detail: "4 used / 10 · 6 left in the reported minute" }),
       ],
-      extras: [
+      // The model breakdown is off by default, so the demo card shows none.
+      extras: [],
+      links: [
         { label: "Credit balance", value: "View in Cloud Billing", url: "https://console.cloud.google.com/billing" },
-        { label: "veo-3.1-fast-generate-001", value: "4K requests" },
-        { label: "veo-3.1-generate-001", value: "200 requests" },
       ],
       fetchedAt,
     },
@@ -47,15 +47,14 @@ export function demoResults(): ProviderResult[] {
           detail: "25,000 used / 200,000 · 175,000 left in the reported minute",
         }),
       ],
-      extras: [
+      extras: [],
+      links: [
         { label: "Credit balance", value: "View in AI Studio Billing", url: "https://aistudio.google.com/billing" },
         {
           label: "Gemini API spend",
           value: "View project spend",
           url: "https://aistudio.google.com/spend?project=demo-project",
         },
-        { label: "gemini-3.6-flash", value: "295.8K output tokens" },
-        { label: "gemini-3.8-flash-tts", value: "175 output tokens" },
       ],
       fetchedAt,
     },
