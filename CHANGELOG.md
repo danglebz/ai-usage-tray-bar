@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). From 0.1.1 on, release-please writes the entries below from the commit subjects — see [Releasing](README.md#releasing) rather than editing this file.
 
+## [0.1.4](https://github.com/danglebz/ai-usage-tray-bar/compare/v0.1.3...v0.1.4) (2026-12-13)
+
+
+### Added
+
+* **vast:** toast when a top-up fails or the credit is about to run out ([#45](https://github.com/danglebz/ai-usage-tray-bar/issues/45)) ([df4b013](https://github.com/danglebz/ai-usage-tray-bar/commit/df4b013a3b9ebb141c418bbcbbcd09cf43b21755))
+
+
+### Internal
+
+* **deps-dev:** bump the dev-tooling group with 4 updates ([#41](https://github.com/danglebz/ai-usage-tray-bar/issues/41)) ([f538fd2](https://github.com/danglebz/ai-usage-tray-bar/commit/f538fd2d8d5d080dacaed5e79048838935bd7d1f))
+
 ## [0.1.3](https://github.com/danglebz/ai-usage-tray-bar/compare/v0.1.2...v0.1.3) (2026-12-13)
 
 
