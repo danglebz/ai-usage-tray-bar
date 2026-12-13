@@ -44,6 +44,11 @@ export interface Snapshot {
   source?: "api" | "local";
   windows: UsageWindow[];
   extras: Extra[];
+  /**
+   * Official pages for this account (billing, spend). Shown in Settings under the provider
+   * rather than on the card: they are where to go, not a figure to watch.
+   */
+  links?: Extra[];
   fetchedAt: string;
 }
 
@@ -54,10 +59,12 @@ export interface ProviderResult extends Snapshot {
   ms: number;
 }
 
-/** One text or secret input a provider asks for in Settings. */
+/** One text or secret input, or an on/off switch, a provider asks for in Settings. */
 export interface ConfigField {
   key: string;
   label: string;
+  /** "switch" stores a boolean and renders as an on/off switch; anything else is a text input. */
+  kind?: "text" | "switch";
   placeholder?: string;
   help?: string;
   docUrl?: string;

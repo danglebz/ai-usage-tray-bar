@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { fetchGoogle, quotaWindows } from "./_google-monitoring.ts";
+import { fetchGoogle, googleProvider, quotaWindows } from "./_google-monitoring.ts";
 import { googleAuth } from "./_google-auth.ts";
 vi.mock("./_google-auth.ts", () => ({ googleAuth: vi.fn() }));
 beforeEach(() => {
@@ -66,7 +66,7 @@ it("reads Vertex Veo request counts without generating videos", async () => {
         : {},
     );
   });
-  const result = await fetchGoogle({ backend: "vertex", monthlyUsageTarget: 10 }, "veo");
+  const result = await fetchGoogle({ backend: "vertex", monthlyUsageTarget: 10, showModelUsage: true }, "veo");
   expect(result.windows[0]?.label).toContain("local target");
   expect(result.windows[0]?.percent).toBe(70);
   expect(result.windows[0]?.detail).toBe("7 / 10 · 3 left");
@@ -75,7 +75,9 @@ it("reads Vertex Veo request counts without generating videos", async () => {
   expect(result.extras.map((x) => x.label)).not.toContain("Billing unit");
   expect(result.extras.map((x) => x.label)).not.toContain("Provider quota");
   expect(result.message).toBeUndefined();
-  expect(result.extras.find((x) => x.label === "Credit balance")?.url).toBe(
+  // Billing pages are shown in Settings, not on the card.
+  expect(result.extras.map((x) => x.label)).not.toContain("Credit balance");
+  expect(result.links?.find((x) => x.label === "Credit balance")?.url).toBe(
     "https://console.cloud.google.com/billing?project=test-project",
   );
   expect(
@@ -105,11 +107,11 @@ it("collects all month token pages instead of silently undercounting", async () 
       ...(next ? {} : { nextPageToken: "next-page" }),
     });
   });
-  const result = await fetchGoogle({}, "gemini");
+  const result = await fetchGoogle({ showModelUsage: true }, "gemini");
   expect(result.windows[0]?.detail).toContain("8 used");
   expect(result.extras.find((x) => x.label === "gemini-2.5-flash")?.value).toBe("8 output tokens");
-  expect(result.extras.find((x) => x.label === "Credit balance")?.url).toBe("https://aistudio.google.com/billing");
-  expect(result.extras.find((x) => x.label === "Gemini API spend")?.url).toBe(
+  expect(result.links?.find((x) => x.label === "Credit balance")?.url).toBe("https://aistudio.google.com/billing");
+  expect(result.links?.find((x) => x.label === "Gemini API spend")?.url).toBe(
     "https://aistudio.google.com/spend?project=test-project",
   );
 });
@@ -145,7 +147,38 @@ it.each([
       })),
     });
   });
-  const result = await fetchGoogle({}, "gemini");
+  const result = await fetchGoogle({ showModelUsage: true }, "gemini");
   const lines = result.extras.filter((x) => x.label.startsWith("gemini-") || x.label.includes(" other "));
   expect(lines).toEqual(expected);
+});
+
+it.each([undefined, false, "true", 1])(
+  "keeps the model breakdown and billing links off the card unless the switch is on (%s)",
+  async (showModelUsage) => {
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const request = new URL(String(url));
+      if (!request.searchParams.get("filter")?.includes("generate_content_usage_output_token_count"))
+        return Response.json({});
+      return Response.json({
+        timeSeries: [
+          {
+            metric: { labels: { model: "gemini-a" } },
+            points: [{ value: { int64Value: "42" }, interval: { endTime: new Date().toISOString() } }],
+          },
+        ],
+      });
+    });
+    const result = await fetchGoogle({ showModelUsage }, "gemini");
+    expect(result.windows[0]?.detail).toContain("42 used");
+    expect(result.extras).toEqual([]);
+    expect(result.links?.map((x) => x.label)).toEqual(["Credit balance", "Gemini API spend"]);
+  },
+);
+
+it("offers the model breakdown as a switch in Settings, separately for Veo and Gemini", () => {
+  for (const kind of ["veo", "gemini"] as const) {
+    const field = googleProvider(kind).needsConfig.find((f) => f.key === "showModelUsage");
+    expect(field?.kind).toBe("switch");
+    expect(field?.secret).toBe(false);
+  }
 });

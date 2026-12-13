@@ -355,7 +355,33 @@ async function renderSettings() {
       sec.classList.toggle("off", !(/** @type {HTMLInputElement} */ (toggle).checked)),
     );
     if (p.help) sec.append(el("div", { class: "help", text: p.help }));
+    // Billing and spend pages from the provider's last refresh. They are where to go, not
+    // figures to watch, so they sit here instead of on the card.
+    const links = state.results.find((r) => r.id === p.id)?.links ?? [];
+    if (links.length) {
+      sec.append(
+        el(
+          "div",
+          { class: "extras links" },
+          ...links.map((x) =>
+            el("span", {}, `${x.label}: `, x.url ? extLink(x.url, x.value) : el("b", { text: x.value })),
+          ),
+        ),
+      );
+    }
     for (const f of p.fields) {
+      if (f.kind === "switch") {
+        // Same shape as "Start with Windows": the label on the left, the switch flush right.
+        const sw = el("input", {
+          type: "checkbox",
+          class: "switch",
+          name: `providers.${p.id}.${f.key}`,
+          ...(pc[f.key] === true ? { checked: "" } : {}),
+        });
+        sec.append(el("label", { class: "setRow" }, el("span", { class: "hint", text: f.label }), sw));
+        if (f.help) sec.append(el("div", { class: "help", text: f.help }));
+        continue;
+      }
       const input = el("input", {
         type: f.secret ? "password" : "text",
         name: `providers.${p.id}.${f.key}`,

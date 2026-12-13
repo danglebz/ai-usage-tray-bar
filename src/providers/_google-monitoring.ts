@@ -219,7 +219,9 @@ export async function fetchGoogle(config: ProviderConfig, kind: "gemini" | "veo"
       backend === "gemini"
         ? "https://aistudio.google.com/billing"
         : `https://console.cloud.google.com/billing?project=${encodeURIComponent(auth.project)}`;
-    const extras: Extra[] = [
+    // Billing pages are where to go, not figures to watch, so they live in Settings under the
+    // provider instead of taking two lines on every card.
+    const links: Extra[] = [
       {
         label: "Credit balance",
         value: backend === "gemini" ? "View in AI Studio Billing" : "View in Cloud Billing",
@@ -227,17 +229,19 @@ export async function fetchGoogle(config: ProviderConfig, kind: "gemini" | "veo"
       },
     ];
     if (backend === "gemini")
-      extras.push({
+      links.push({
         label: "Gemini API spend",
         value: "View project spend",
         url: `https://aistudio.google.com/spend?project=${encodeURIComponent(auth.project)}`,
       });
     // Only lines that change what the user does are kept on the card. The billing unit, an
     // empty "no quota samples" line (the missing quota bar already says so) and a standing
-    // "may be delayed" note were dropped; the delay is explained once, in Settings.
-    extras.push(
-      ...modelUsage(matching, kind === "veo" ? "requests" : backend === "vertex" ? "tokens" : "output tokens"),
-    );
+    // "may be delayed" note were dropped; the delay is explained once, in Settings. The
+    // per-model breakdown is opt-in, per provider, through the showModelUsage switch.
+    const extras: Extra[] =
+      config.showModelUsage === true
+        ? modelUsage(matching, kind === "veo" ? "requests" : backend === "vertex" ? "tokens" : "output tokens")
+        : [];
     const quota = quotas.flatMap((q) => quotaWindows(q.limit.series, q.usage.series, kind, now.getTime(), q.name));
     const windows = [monthlyProgress(label, reportedTotal, config.monthlyUsageTarget), ...quota];
     const failures = all.filter((m) => m.status !== 200);
@@ -248,6 +252,7 @@ export async function fetchGoogle(config: ProviderConfig, kind: "gemini" | "veo"
       plan: backend === "vertex" ? "Vertex AI" : "Gemini API",
       windows,
       extras,
+      links,
     });
   } catch (error) {
     return snap.error(
@@ -300,6 +305,13 @@ export function googleProvider(kind: "gemini" | "veo"): Provider {
           kind === "veo"
             ? "Local request target, not a provider quota or billing limit. Resets monthly in UTC."
             : "Local token target, not a provider quota or billing limit. Gemini API counts output tokens; Vertex counts reported tokens. Resets monthly in UTC.",
+        secret: false,
+      },
+      {
+        key: "showModelUsage",
+        label: "Show model breakdown on the card",
+        kind: "switch",
+        help: "Lists the busiest models under the bar. Off keeps the card to the monthly total and quotas.",
         secret: false,
       },
     ],
