@@ -14,7 +14,7 @@
 - Environments: local `pnpm start` on Windows · staging none · prod: GitHub Releases of danglebz/ai-usage-tray-bar (the portable exe), cut by merging the release-please PR (prod changes need human approval)
 - Docs live in: README.md (install, use, development, layout, adding a provider, releasing), CONTRIBUTING.md, SECURITY.md (stored keys, outbound hosts). release-please writes CHANGELOG.md.
 - Project rules:
-  - Releases are human-only, unless the user explicitly asks in this conversation. Agents never merge the release-please PR, push a `v*` tag, or dispatch `release.yml` on their own.
+  - Releases are human-only. Agents never merge the release-please PR, push a `v*` tag, or dispatch `release.yml`.
   - Probe every Electron bump under Windows Smart App Control before merging it: start the new `electron.exe` on this machine, where Smart App Control is enforced (`pnpm smoke`, or the probe in the comment in `.github/dependabot.yml`; CI cannot catch this). Never merge one that is blocked. Dependabot ignores Electron majors for the same reason.
   - Work on a branch and open a PR. Never commit or push to `main`: CI checks a PR before it reaches `main`, and every push to `main` updates the release PR.
   - Use Conventional Commits. commitlint checks them, and release-please turns them into the next version and the changelog. Never use `--no-verify`.
