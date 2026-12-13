@@ -17,8 +17,12 @@ body:
         - Codex CLI
         - GitHub Copilot
         - Gemini CLI
+        - Google Veo
+        - Google Gemini
+        - fal.ai
         - OpenRouter
-        - Anthropic API
+        - Vast.ai
+        - Claude Console
         - OpenAI API
     validations:
       required: true
@@ -26,7 +30,7 @@ body:
     id: plan
     attributes:
       label: Your plan
-      description: Pro, Max, Free, Plus, Team, Workspace - whichever applies. This is usually the difference between a card that works and one that does not.
+      description: Pro, Max 20x, Free, Plus, Team, Workspace, Vertex or Gemini API - whichever applies. This is usually the difference between a card that works and one that does not.
     validations:
       required: true
   - type: textarea
@@ -40,7 +44,7 @@ body:
     id: probe
     attributes:
       label: Output of `pnpm probe <provider-id>`
-      description: The terminal probe prints the same snapshot without the GUI. Check it for tokens before pasting.
+      description: The terminal probe prints the same snapshot without the GUI. The ids are claude, codex, copilot, gemini, google-veo, google-gemini, fal, openrouter, vast, anthropic-api (Claude Console) and openai-api. Check it for tokens and account emails before pasting.
       render: text
   - type: input
     id: version

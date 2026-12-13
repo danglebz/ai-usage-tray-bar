@@ -3,7 +3,7 @@
   "productName": "AI Usage Tray",
   "version": "0.1.3",
   "private": true,
-  "description": "Windows tray app that shows remaining quota / credits for Claude Code, Codex, Copilot, Gemini CLI, OpenRouter and API keys",
+  "description": "Windows tray app that shows remaining quota / credits for Claude Code, Codex, Copilot, Gemini CLI, Google Veo and Gemini, fal.ai, OpenRouter, Vast.ai and API keys",
   "keywords": [
     "electron",
     "windows",
@@ -14,7 +14,11 @@
     "codex",
     "copilot",
     "gemini-cli",
-    "openrouter"
+    "openrouter",
+    "google-gemini",
+    "veo",
+    "fal-ai",
+    "vast-ai"
   ],
   "homepage": "https://github.com/danglebz/ai-usage-tray-bar#readme",
   "bugs": {
