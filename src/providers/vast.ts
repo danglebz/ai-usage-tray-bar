@@ -11,8 +11,13 @@
 //     -> { instances: [...], next_token }. A running instance costs `dph_total` per hour
 //     (GPU + storage); a stopped one still costs `storage_total_cost` per hour for its disk.
 //     Their sum matched the console's "Current Spending Rate" ($0.04/h, $0.89/day) exactly.
-// Auth is `Authorization: Bearer <key>`. A key scoped to user_read + instance_read is enough;
-// the app never needs one that can start or stop machines.
+//   GET /api/v1/invoices and /api/v0/charges with select_filters over the last 30 days
+//     https://docs.vast.ai/api-reference/billing/show-invoices
+//     https://docs.vast.ai/api-reference/billing/show-charges
+//     Credit top-ups and day-by-day spend; both checked live on 2026-12-14.
+// Auth is `Authorization: Bearer <key>`. user_read + instance_read cover the balance and
+// spending rate; billing_read adds top-ups and spend. The app never needs a key that can
+// start or stop machines.
 // Rate limits are per endpoint and unpublished; an over-eager caller gets HTTP 429 with no
 // Retry-After (https://docs.vast.ai/api-reference/rate-limits-and-errors). The last good
 // figures are kept and shown, labelled as such, rather than an error.
@@ -73,6 +78,78 @@ async function fleet(headers: Record<string, string>): Promise<Fleet | { status:
   return out;
 }
 
+/** Money in and out over the last 30 days: the console's default Invoices / Credit Usage range. */
+interface Billing {
+  /** Credit top-ups, newest first. */
+  topUps: { at: number; amount: number; how: "automatic" | "manual" | null }[];
+  spent: number;
+}
+
+const BILLING_DAYS = 30;
+/** The last billing figures, reused on a 429 the same way as the balance. */
+let lastBilling: Billing | null = null;
+
+/** Rows of a paged billing list (`results` + `next_token`), up to MAX_PAGES, or the failing status. */
+async function billingRows(
+  headers: Record<string, string>,
+  path: string,
+  filters: Record<string, unknown>,
+): Promise<unknown[] | { status: number }> {
+  const rows: unknown[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const q = new URLSearchParams({ select_filters: JSON.stringify(filters), limit: "100" });
+    if (after) q.set("after_token", after);
+    const res = await fetchJson(`${API}${path}?${q}`, { headers });
+    if (!res.ok) return { status: res.status };
+    const list = prop(res.json, "results");
+    if (Array.isArray(list)) rows.push(...list);
+    after = str(prop(res.json, "next_token"));
+    if (!after) break;
+  }
+  return rows;
+}
+
+/**
+ * Top-ups from /v1/invoices and spend from /v0/charges, both over the last 30 days. They need
+ * the billing_read permission; without it, or on any other failure, the card simply leaves
+ * these lines out. On a live account invoice rows were {start (unix s), type "credit",
+ * source "stripe", description "Automatic Billing from VISA …", amount -10} for a $10 top-up,
+ * and charge rows {start, type "instance", amount 4.4}.
+ */
+async function billing(headers: Record<string, string>): Promise<Billing | null> {
+  const lte = Math.floor(Date.now() / 1000);
+  const gte = lte - BILLING_DAYS * 86400;
+  const [invoices, charges] = await Promise.all([
+    billingRows(headers, "/v1/invoices", { when: { gte, lte } }),
+    billingRows(headers, "/v0/charges", { day: { gte, lte } }),
+  ]);
+  if (!Array.isArray(invoices) || !Array.isArray(charges)) {
+    const limited = [invoices, charges].some((r) => !Array.isArray(r) && r.status === 429);
+    return limited ? lastBilling : null;
+  }
+  const topUps: Billing["topUps"] = [];
+  for (const r of invoices) {
+    if (!isObject(r) || str(r.type) !== "credit") continue;
+    const amount = Math.abs(num(r.amount) ?? 0);
+    const at = num(r.start);
+    if (!amount || at == null) continue;
+    // Only the word is kept: the description also carries the card's last digits.
+    const d = str(r.description) ?? "";
+    topUps.push({ at, amount, how: /automatic/i.test(d) ? "automatic" : /manual/i.test(d) ? "manual" : null });
+  }
+  topUps.sort((a, b) => b.at - a.at);
+  let spent = 0;
+  for (const r of charges) if (isObject(r)) spent += num(r.amount) ?? 0;
+  lastBilling = { topUps, spent };
+  return lastBilling;
+}
+
+/** "Dec 12", in UTC like the console. */
+function day(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
 function fleetText(f: Fleet): string {
   const parts = [];
   if (f.running) parts.push(`${f.running} running`);
@@ -87,11 +164,12 @@ async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
   }
   const headers = { Authorization: `Bearer ${key}` };
 
-  let user, inst;
+  let user, inst, bill;
   try {
-    [user, inst] = await Promise.all([
+    [user, inst, bill] = await Promise.all([
       fetchJson(`${API}/v0/users/current`, { headers }),
       fleet(headers).catch(() => ({ status: 0 })),
+      billing(headers).catch(() => null),
     ]);
   } catch (e) {
     return snap.error(`Network error: ${(e as Error).message}`);
@@ -137,7 +215,26 @@ async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
     extras.push(extra("Spending", "unavailable right now"));
   }
 
-  const fields = { account: str(user.json.email), extras };
+  let ledger: Snapshot["ledger"];
+  if (bill) {
+    const total = bill.topUps.reduce((n, t) => n + t.amount, 0);
+    const latest = bill.topUps[0];
+    extras.push(
+      extra(
+        `Top-ups (${BILLING_DAYS} d)`,
+        latest ? `${usd(total)} · ${bill.topUps.length}× · last ${day(latest.at)}` : "none",
+      ),
+      extra(`Spent (${BILLING_DAYS} d)`, usd(bill.spent)),
+    );
+    if (bill.topUps.length) {
+      ledger = {
+        title: `Top-ups, last ${BILLING_DAYS} days`,
+        rows: bill.topUps.map((t) => extra(day(t.at), `+${usd(t.amount)}${t.how ? ` ${t.how}` : ""}`)),
+      };
+    }
+  }
+
+  const fields = { account: str(user.json.email), extras, ledger };
   lastGood = { at: Date.now(), fields };
   return snap.ok(fields);
 }
@@ -151,7 +248,7 @@ const provider: Provider = {
     {
       key: "apiKey",
       label: "API key",
-      help: "Create a key limited to user_read and instance_read: the app only reads, and never needs one that can start or stop machines.",
+      help: "Create a read-only key: user_read and instance_read cover the balance and spending; add billing_read for top-ups and 30-day spend. The app never needs a key that can start or stop machines.",
       docUrl: "https://docs.vast.ai/api-reference/authentication",
       docLabel: "API keys",
       secret: true,
@@ -164,4 +261,5 @@ export default provider;
 /** Test hook: forget the cached figures between cases. */
 export function resetVastCache(): void {
   lastGood = null;
+  lastBilling = null;
 }

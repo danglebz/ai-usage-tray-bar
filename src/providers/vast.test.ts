@@ -172,3 +172,115 @@ it.each([
 ])("duration(%s) is %s", (hours, expected) => {
   expect(duration(hours)).toBe(expected);
 });
+
+// --- Top-ups and 30-day spend (billing_read) ---
+
+const at = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 1000;
+const list = (rows: Record<string, unknown>[]) => Response.json({ success: true, count: rows.length, results: rows });
+
+/** Like `serve`, plus the two billing endpoints. */
+function serveBilling(invoicesRes: (url: URL) => Response, chargesRes: (url: URL) => Response) {
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/api/v0/users/current") return user({ credit: 11.87 });
+    if (url.pathname === "/api/v1/instances") return instances([]);
+    if (url.pathname === "/api/v1/invoices") return invoicesRes(url);
+    if (url.pathname === "/api/v0/charges") return chargesRes(url);
+    return new Response("not found", { status: 404 });
+  });
+}
+
+const liveInvoices = () =>
+  list([
+    {
+      start: at(2026, 12, 9),
+      type: "credit",
+      source: "stripe",
+      amount: -10,
+      description: "Manual Billing from VISA ...2960",
+    },
+    {
+      start: at(2026, 12, 12),
+      type: "credit",
+      source: "stripe",
+      amount: -10,
+      description: "Automatic Billing from VISA ...2960",
+    },
+    {
+      start: at(2026, 12, 10),
+      type: "credit",
+      source: "stripe",
+      amount: -10,
+      description: "Automatic Billing from VISA ...2960",
+    },
+    { start: at(2026, 12, 11), type: "charge", source: "instance-1", amount: 5, description: "not a top-up" },
+  ]);
+const liveCharges = () =>
+  list([
+    { start: at(2026, 12, 12), type: "instance", amount: 4.4 },
+    { start: at(2026, 12, 10), type: "instance", amount: 9.292 },
+    { start: at(2026, 12, 10), type: "serverless", amount: 0.97 },
+  ]);
+
+it("adds 30-day top-ups and spend to the card, and lists the top-ups for Settings", async () => {
+  serveBilling(liveInvoices, liveCharges);
+  const result = await vast.fetch({ apiKey: KEY });
+  const extras = extrasOf(result);
+  expect(extras["Top-ups (30 d)"]).toBe("$30.00 · 3× · last Dec 12");
+  expect(extras["Spent (30 d)"]).toBe("$14.66");
+  expect(result.ledger).toEqual({
+    title: "Top-ups, last 30 days",
+    rows: [
+      { label: "Dec 12", value: "+$10.00 automatic" },
+      { label: "Dec 10", value: "+$10.00 automatic" },
+      { label: "Dec 9", value: "+$10.00 manual" },
+    ],
+  });
+  // The descriptions carry the card's last digits; nothing of them may reach the panel.
+  expect(JSON.stringify(result)).not.toContain("2960");
+});
+
+it("asks both billing endpoints for the last 30 days", async () => {
+  serveBilling(liveInvoices, liveCharges);
+  await vast.fetch({ apiKey: KEY });
+  const now = Date.now() / 1000;
+  const filters = (path: string, field: string) => {
+    const call = vi.mocked(fetch).mock.calls.find(([u]) => new URL(String(u)).pathname === path);
+    return JSON.parse(new URL(String(call?.[0])).searchParams.get("select_filters") ?? "{}")[field];
+  };
+  for (const window of [filters("/api/v1/invoices", "when"), filters("/api/v0/charges", "day")]) {
+    expect(Math.abs(window.lte - now)).toBeLessThan(60);
+    expect(Math.abs(window.lte - window.gte - 30 * 86400)).toBeLessThan(2);
+  }
+});
+
+it("says 'none' when there was no top-up in the window", async () => {
+  serveBilling(
+    () => list([]),
+    () => list([]),
+  );
+  const result = await vast.fetch({ apiKey: KEY });
+  expect(extrasOf(result)["Top-ups (30 d)"]).toBe("none");
+  expect(extrasOf(result)["Spent (30 d)"]).toBe("$0.00");
+  expect(result.ledger).toBeUndefined();
+});
+
+it("leaves the billing lines out when the key lacks billing_read", async () => {
+  serveBilling(
+    () => new Response("forbidden", { status: 403 }),
+    () => new Response("forbidden", { status: 403 }),
+  );
+  const result = await vast.fetch({ apiKey: KEY });
+  expect(result.status).toBe("ok");
+  expect(Object.keys(extrasOf(result))).toEqual(["Balance", "Spending", "Instances"]);
+  expect(result.ledger).toBeUndefined();
+});
+
+it("keeps the last billing figures when a billing endpoint is rate limited", async () => {
+  serveBilling(liveInvoices, liveCharges);
+  const first = extrasOf(await vast.fetch({ apiKey: KEY }));
+  serveBilling(() => new Response("API requests too frequent", { status: 429 }), liveCharges);
+  const second = extrasOf(await vast.fetch({ apiKey: KEY }));
+  expect(second["Top-ups (30 d)"]).toBe(first["Top-ups (30 d)"]);
+  expect(second["Spent (30 d)"]).toBe(first["Spent (30 d)"]);
+});

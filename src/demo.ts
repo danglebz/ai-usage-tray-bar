@@ -155,7 +155,17 @@ export function demoResults(): ProviderResult[] {
         { label: "Spending", value: "$0.80/h · $19.20/day" },
         { label: "Instances", value: "2 running" },
         { label: "Runs out", value: "in ~31 h at this rate" },
+        { label: "Top-ups (30 d)", value: "$30.00 · 3× · last Dec 12" },
+        { label: "Spent (30 d)", value: "$21.91" },
       ],
+      ledger: {
+        title: "Top-ups, last 30 days",
+        rows: [
+          { label: "Dec 12", value: "+$10.00 automatic" },
+          { label: "Dec 10", value: "+$10.00 automatic" },
+          { label: "Dec 9", value: "+$10.00 manual" },
+        ],
+      },
       fetchedAt,
     },
   ];

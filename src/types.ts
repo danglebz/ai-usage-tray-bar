@@ -49,6 +49,11 @@ export interface Snapshot {
    * rather than on the card: they are where to go, not a figure to watch.
    */
   links?: Extra[];
+  /**
+   * A short dated list (recent top-ups, for instance) shown in Settings under the provider:
+   * worth looking up, too long for the card. Rows read "label  value", e.g. "Dec 12  +$10.00".
+   */
+  ledger?: { title: string; rows: Extra[] };
   fetchedAt: string;
 }
 

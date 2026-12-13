@@ -416,6 +416,27 @@ form input[type="number"] {
   width: 64px;
   display: inline-block;
 }
+/* A provider's short dated list in Settings, e.g. recent top-ups: date left, amount right. */
+.ledger {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.ledgerTitle {
+  margin-bottom: 2px;
+}
+.ledgerRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  border-top: 1px solid var(--card-border);
+  font-variant-numeric: tabular-nums;
+}
+.ledgerRow span:last-child {
+  color: var(--fg);
+}
+
 /* A field's own label reads in the body colour; only the explanation under it is muted. */
 form .hint {
   color: var(--fg);
