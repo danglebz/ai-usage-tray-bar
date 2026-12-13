@@ -142,5 +142,20 @@ export function demoResults(): ProviderResult[] {
       ],
       fetchedAt,
     },
+    {
+      id: "vast",
+      name: "Vast.ai",
+      ms: 210,
+      status: "ok",
+      source: "api",
+      account: "you@example.com",
+      windows: [],
+      extras: [
+        { label: "Balance", value: "$25.00" },
+        { label: "Running", value: "2 instances · $0.80/h" },
+        { label: "Runway", value: "~31 h at this rate" },
+      ],
+      fetchedAt,
+    },
   ];
 }

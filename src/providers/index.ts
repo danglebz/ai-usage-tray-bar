@@ -11,6 +11,7 @@ import googleGemini from "./google-gemini.ts";
 import googleVeo from "./google-veo.ts";
 import openaiApi from "./openai-api.ts";
 import openrouter from "./openrouter.ts";
+import vast from "./vast.ts";
 
 export const providers: readonly Provider[] = [
   claude,
@@ -21,6 +22,7 @@ export const providers: readonly Provider[] = [
   googleGemini,
   fal,
   openrouter,
+  vast,
   anthropicApi,
   openaiApi,
 ];
