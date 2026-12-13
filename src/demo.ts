@@ -152,8 +152,9 @@ export function demoResults(): ProviderResult[] {
       windows: [],
       extras: [
         { label: "Balance", value: "$25.00" },
-        { label: "Running", value: "2 instances · $0.80/h" },
-        { label: "Runway", value: "~31 h at this rate" },
+        { label: "Spending", value: "$0.80/h · $19.20/day" },
+        { label: "Instances", value: "2 running" },
+        { label: "Runs out", value: "in ~31 h at this rate" },
       ],
       fetchedAt,
     },

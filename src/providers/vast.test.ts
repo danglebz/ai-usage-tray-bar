@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import vast, { resetVastCache, runway } from "./vast.ts";
+import vast, { duration, resetVastCache } from "./vast.ts";
 
 const KEY = "test-vast-key";
-const user = (body: Record<string, unknown> = { email: "you@example.com", balance: 25 }) => Response.json(body);
+const user = (body: Record<string, unknown>) => Response.json({ email: "you@example.com", ...body });
 const instances = (rows: Record<string, unknown>[], next?: string) =>
-  Response.json({ instances: rows, ...(next ? { next_token: next } : {}) });
+  Response.json({ success: true, instances: rows, ...(next ? { next_token: next } : {}) });
 
-/** Route the two documented endpoints to the given responses. */
+/** Route the two endpoints to the given responses. */
 function serve(userRes: () => Response, instRes: (url: URL) => Response) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const url = new URL(String(input));
@@ -34,23 +34,22 @@ it("asks for a key when none is configured", async () => {
   expect(vi.mocked(fetch)).not.toHaveBeenCalled();
 });
 
-it("shows the balance, the running instances' hourly cost and the runway", async () => {
+// The shape and figures of a live account on 2026-12-14, whose console showed Credit $11.87,
+// a spending rate of $0.04/h · $0.89/day and "top up in 7d 17h".
+it("matches the console for a live-shaped account: credit, storage-only spending, auto top-up", async () => {
   serve(
-    () => user(),
+    () => user({ balance: 0, credit: 11.868187686899962, autobill_threshold: 5, autobill_amount: 10 }),
     () =>
-      instances([
-        { actual_status: "running", dph_total: 0.5 },
-        { actual_status: "running", dph_total: 0.3 },
-        { actual_status: "exited", dph_total: 0.9 },
-      ]),
+      instances([{ actual_status: "exited", dph_total: 2.1210370370370373, storage_total_cost: 0.03703703703703703 }]),
   );
   const result = await vast.fetch({ apiKey: KEY });
   expect(result.status).toBe("ok");
   expect(result.account).toBe("you@example.com");
   expect(extrasOf(result)).toEqual({
-    Balance: "$25.00",
-    Running: "2 instances · $0.80/h",
-    Runway: "~31 h at this rate",
+    Balance: "$11.87",
+    Spending: "$0.04/h · $0.89/day",
+    Instances: "1 stopped",
+    "Auto top-up": "in 7d 17h (+$10.00 below $5.00)",
   });
   for (const [input, init] of vi.mocked(fetch).mock.calls) {
     expect(String(input)).toMatch(/^https:\/\/console\.vast\.ai\/api\//);
@@ -58,43 +57,73 @@ it("shows the balance, the running instances' hourly cost and the runway", async
   }
 });
 
-it("reads `credit` when the response has no `balance` (the docs show both)", async () => {
+it("charges running instances in full and stopped ones for their disk, and counts down to zero without auto top-up", async () => {
   serve(
-    () => user({ email: "you@example.com", credit: 12.5 }),
+    () => user({ credit: 25 }),
+    () =>
+      instances([
+        { actual_status: "running", dph_total: 0.5, storage_total_cost: 0.02 },
+        { actual_status: "running", dph_total: 0.3 },
+        { actual_status: "exited", dph_total: 0.9, storage_total_cost: 0.05 },
+      ]),
+  );
+  expect(extrasOf(await vast.fetch({ apiKey: KEY }))).toEqual({
+    Balance: "$25.00",
+    Spending: "$0.85/h · $20.40/day",
+    Instances: "2 running, 1 stopped",
+    "Runs out": "in ~29 h at this rate",
+  });
+});
+
+it("falls back to `balance` only when there is no `credit`", async () => {
+  serve(
+    () => user({ balance: 12.5 }),
     () => instances([]),
   );
   expect(extrasOf(await vast.fetch({ apiKey: KEY })).Balance).toBe("$12.50");
 });
 
-it("shows no runway when nothing is running", async () => {
+it("shows no countdown when nothing is billing", async () => {
   serve(
-    () => user(),
-    () => instances([{ actual_status: "stopped", dph_total: 0.4 }]),
+    () => user({ credit: 20, autobill_threshold: 5, autobill_amount: 10 }),
+    () => instances([]),
   );
-  const extras = extrasOf(await vast.fetch({ apiKey: KEY }));
-  expect(extras.Running).toBe("none");
-  expect(extras.Runway).toBeUndefined();
+  expect(extrasOf(await vast.fetch({ apiKey: KEY }))).toEqual({
+    Balance: "$20.00",
+    Spending: "$0.00/h · $0.00/day",
+    Instances: "none",
+  });
+});
+
+it("says the top-up is due once the credit is at or below the threshold", async () => {
+  serve(
+    () => user({ credit: 4.2, autobill_threshold: 5, autobill_amount: 10 }),
+    () => instances([{ actual_status: "running", dph_total: 1 }]),
+  );
+  expect(extrasOf(await vast.fetch({ apiKey: KEY }))["Auto top-up"]).toBe("due now (+$10.00)");
 });
 
 it("follows next_token across pages", async () => {
   serve(
-    () => user(),
+    () => user({ credit: 10 }),
     (url) =>
       url.searchParams.get("after_token") === "page-2"
         ? instances([{ actual_status: "running", dph_total: 0.25 }])
         : instances([{ actual_status: "running", dph_total: 0.25 }], "page-2"),
   );
-  expect(extrasOf(await vast.fetch({ apiKey: KEY })).Running).toBe("2 instances · $0.50/h");
+  const extras = extrasOf(await vast.fetch({ apiKey: KEY }));
+  expect(extras.Instances).toBe("2 running");
+  expect(extras.Spending).toBe("$0.50/h · $12.00/day");
 });
 
 it("says which permission is missing when the key cannot list instances", async () => {
   serve(
-    () => user(),
+    () => user({ credit: 25 }),
     () => new Response("forbidden", { status: 403 }),
   );
   const result = await vast.fetch({ apiKey: KEY });
   expect(result.status).toBe("ok");
-  expect(extrasOf(result)).toEqual({ Balance: "$25.00", Running: "unavailable: the key needs instance_read" });
+  expect(extrasOf(result)).toEqual({ Balance: "$25.00", Spending: "unavailable: the key needs instance_read" });
 });
 
 it("reports a rejected key without echoing it", async () => {
@@ -110,7 +139,7 @@ it("reports a rejected key without echoing it", async () => {
 
 it("keeps showing the last figures when Vast.ai rate limits a refresh", async () => {
   serve(
-    () => user(),
+    () => user({ credit: 9 }),
     () => instances([{ actual_status: "running", dph_total: 1 }]),
   );
   const first = await vast.fetch({ apiKey: KEY });
@@ -135,12 +164,11 @@ it("reports a rate limit as an error when there is nothing to fall back on", asy
 });
 
 it.each([
-  [25, 0.8, "~31 h"],
-  [10, 4, "~3 h"],
-  [0.1, 4, "~1 h"],
-  [300, 1, "~12.5 d"],
-  [25, 0, null],
-  [0, 1, null],
-])("runway(%s, %s) is %s", (balance, perHour, expected) => {
-  expect(runway(balance, perHour)).toBe(expected);
+  [31.2, "~31 h"],
+  [0.2, "~1 h"],
+  [47.4, "~47 h"],
+  [185.44, "7d 17h"],
+  [48, "2d 0h"],
+])("duration(%s) is %s", (hours, expected) => {
+  expect(duration(hours)).toBe(expected);
 });
