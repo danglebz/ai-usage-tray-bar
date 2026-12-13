@@ -25,6 +25,7 @@ export const DEFAULTS: AppConfig = {
     "google-veo": { enabled: true },
     "google-gemini": { enabled: true },
     openrouter: { enabled: true },
+    vast: { enabled: true },
     "anthropic-api": { enabled: true },
     "openai-api": { enabled: true },
   },
