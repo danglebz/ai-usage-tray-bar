@@ -98,7 +98,7 @@ The app maintains a Start Menu shortcut (`%APPDATA%\Microsoft\Windows\Start Menu
 
 ## Development
 
-There is no build step. Electron 44 embeds Node 24, which strips TypeScript type annotations at load time, so `src/main.ts` runs as-is — through `pnpm start`, the `.cmd` launcher and the packaged asar alike. The only constraint is [erasable syntax](https://www.typescriptlang.org/tsconfig/#erasableSyntaxOnly): no `enum`, `namespace` or parameter properties. Two files stay JavaScript on purpose: `src/preload.cjs` (a sandboxed preload is loaded by Electron's own script loader, not Node's) and `src/renderer/renderer.js` (Chromium cannot strip types). Both are type-checked through JSDoc against the same `src/types.ts`.
+There is no build step. Electron 45 embeds Node 24, which strips TypeScript type annotations at load time, so `src/main.ts` runs as-is — through `pnpm start`, the `.cmd` launcher and the packaged asar alike. The only constraint is [erasable syntax](https://www.typescriptlang.org/tsconfig/#erasableSyntaxOnly): no `enum`, `namespace` or parameter properties. Two files stay JavaScript on purpose: `src/preload.cjs` (a sandboxed preload is loaded by Electron's own script loader, not Node's) and `src/renderer/renderer.js` (Chromium cannot strip types). Both are type-checked through JSDoc against the same `src/types.ts`.
 
 ```sh
 pnpm typecheck      # tsc, main process and renderer
@@ -174,9 +174,9 @@ Any type that reaches the changelog also counts towards a release, `build` inclu
 
 ### Electron bumps
 
-The exe carries its own Electron, and Windows Smart App Control (see the note under [Install](#install)) can refuse an Electron build outright. A bump that passes CI can therefore still leave the app unable to start. On the maintainer's machine every 45.x build tried is blocked, and one 44.x patch release was too, so the block is per build, not per major version.
+The exe carries its own Electron, and Windows Smart App Control (see the note under [Install](#install)) can refuse an Electron build outright. A bump that passes CI can therefore still leave the app unable to start. On the maintainer's machine every 45.x build up to 45.6.2 was blocked and 45.7.0 was the first to run, and one 44.x patch release was blocked for a day, so the block is per build, not per major version.
 
-- [`.github/dependabot.yml`](.github/dependabot.yml) ignores Electron major versions, so Dependabot proposes the 44.x patches instead of a 45 bump that cannot run. Lift the rule once a 45.x build is allowed.
+- [`.github/dependabot.yml`](.github/dependabot.yml) ignores Electron major versions, so Dependabot keeps proposing patches for the current major instead of a new major that may not run yet. Move to a new major by hand, once one of its builds starts under Smart App Control.
 - Before an Electron PR is merged, start that build on a machine that enforces Smart App Control: `pnpm start`, or `pnpm smoke`, which also shows whether the app paints. CI cannot do this check, because its runner is not under that policy.
 - A blocked build is not merged. Leave the PR open and try again later: a build can be allowed after a while.
 

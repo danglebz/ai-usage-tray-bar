@@ -2,7 +2,7 @@
 
 ## Team
 
-- Stack: Electron 44 tray app, Windows only. TypeScript 6 (ESM) with no build step: Node 24 strips the types at load time. Vanilla JS + CSS renderer with no framework. Vitest 5, ESLint 10, Prettier 3, pnpm 11, electron-builder (portable exe), release-please.
+- Stack: Electron 45 tray app, Windows only. TypeScript 6 (ESM) with no build step: Node 24 strips the types at load time. Vanilla JS + CSS renderer with no framework. Vitest 5, ESLint 10, Prettier 3, pnpm 11, electron-builder (portable exe), release-please.
 - Layout: single app, no workspace packages. `src/main.ts` main process · `src/preload.cjs` IPC bridge · `src/renderer/` the panel · `src/popup.ts` panel placement and card order (pure functions) · `src/alerts.ts` which provider alerts become a toast · `src/providers/` one file per provider · `src/types.ts` shared contract · `scripts/` icon, screenshot and launch-check tools · tests sit next to the source as `*.test.ts`.
 - Commands: install `pnpm install` · dev `pnpm start` (sample data: `AI_USAGE_DEMO=1 pnpm start`; providers only, in the terminal: `pnpm probe [id…]`) · typecheck `pnpm typecheck` · lint `pnpm lint` · format `pnpm format:check` · test `pnpm test` · everything CI runs `pnpm verify`, plus the launch check `pnpm smoke` (starts the app on demo data and opens a window; CI runs it after the tests, `pnpm verify` does not) · build `pnpm dist` · e2e: none
 - Ownership:
