@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). From 0.1.1 on, release-please writes the entries below from the commit subjects — see [Releasing](README.md#releasing) rather than editing this file.
 
+## [0.1.5](https://github.com/danglebz/ai-usage-tray-bar/compare/v0.1.4...v0.1.5) (2026-12-14)
+
+
+### Fixed
+
+* **claude-local:** price the current Claude models in the local cost estimate ([#49](https://github.com/danglebz/ai-usage-tray-bar/issues/49)) ([c589177](https://github.com/danglebz/ai-usage-tray-bar/commit/c5891777168315a4eeb77d9e2ac0b6621a830386))
+
 ## [0.1.4](https://github.com/danglebz/ai-usage-tray-bar/compare/v0.1.3...v0.1.4) (2026-12-13)
 
 
