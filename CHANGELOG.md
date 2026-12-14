@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). From 0.1.1 on, release-please writes the entries below from the commit subjects — see [Releasing](README.md#releasing) rather than editing this file.
 
+## [0.1.7](https://github.com/danglebz/ai-usage-tray-bar/compare/v0.1.6...v0.1.7) (2026-12-14)
+
+
+### Fixed
+
+* **panel:** let the top edge grow the panel upward ([#53](https://github.com/danglebz/ai-usage-tray-bar/issues/53)) ([5f88b27](https://github.com/danglebz/ai-usage-tray-bar/commit/5f88b2796c9afe5411eff51d6d58ab1729af1a68))
+
+
+### Internal
+
+* **deps-dev:** bump electron from 44.12.2 to 45.7.0 ([#52](https://github.com/danglebz/ai-usage-tray-bar/issues/52)) ([5afdd48](https://github.com/danglebz/ai-usage-tray-bar/commit/5afdd48d5c8e62692199dcdef24d24b5d3cc41c4))
+
 ## [0.1.6](https://github.com/danglebz/ai-usage-tray-bar/compare/v0.1.5...v0.1.6) (2026-12-14)
 
 
