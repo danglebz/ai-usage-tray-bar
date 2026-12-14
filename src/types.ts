@@ -169,6 +169,12 @@ export interface Api {
   setCardOrder(order: string[]): Promise<void>;
   openConfigDir(): Promise<void>;
   openExternal(url: string): Promise<void>;
+  /**
+   * Drag of the grip along the panel's top edge: "start" on pointer down, then "move" with the
+   * pointer's distance in px from where it went down (negative = up), then "end". Fire and
+   * forget, since a move arrives for every pointer event.
+   */
+  resizeFromTop(phase: "start" | "move" | "end", dy?: number): void;
   /** Subscribe to refreshes; returns the unsubscribe function. */
   onUsage(cb: (state: UsageState) => void): () => void;
 }

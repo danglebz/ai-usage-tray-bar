@@ -490,6 +490,33 @@ btnPin.addEventListener("click", () => setPinned(!pinned()));
 // where the app went.
 $("#btnClose").addEventListener("click", () => void window.api.hide());
 $("#btnQuit").addEventListener("click", () => void window.api.quit());
+// The grip along the top edge. Distances are measured in screen coordinates from where the
+// pointer went down: the window moves under the pointer while it grows, so a client position
+// would not hold still.
+const topGrip = $("#topGrip");
+/** @type {number | null} */
+let gripFrom = null;
+topGrip.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  topGrip.setPointerCapture(e.pointerId);
+  topGrip.classList.add("dragging");
+  gripFrom = e.screenY;
+  window.api.resizeFromTop("start");
+});
+topGrip.addEventListener("pointermove", (e) => {
+  if (gripFrom !== null) window.api.resizeFromTop("move", e.screenY - gripFrom);
+});
+/** Pointer up, a cancelled pointer and a lost capture all end the drag. */
+function endGrip() {
+  if (gripFrom === null) return;
+  gripFrom = null;
+  topGrip.classList.remove("dragging");
+  window.api.resizeFromTop("end");
+}
+topGrip.addEventListener("pointerup", endGrip);
+topGrip.addEventListener("pointercancel", endGrip);
+topGrip.addEventListener("lostpointercapture", endGrip);
+
 document.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement) return;
   if (e.key === "Escape") void window.api.hide();

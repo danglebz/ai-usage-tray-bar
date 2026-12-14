@@ -27,6 +27,27 @@ export function savedPosition(value: unknown): Point | null {
   return x == null || y == null ? null : { x: Math.round(x), y: Math.round(y) };
 }
 
+/** The tallest and shortest the panel may be on a display with this work area. */
+export function heightLimits(area: Rectangle): { minHeight: number; maxHeight: number } {
+  const maxHeight = Math.max(1, area.height - MARGIN * 2);
+  return { minHeight: Math.min(MIN_POPUP_HEIGHT, maxHeight), maxHeight };
+}
+
+/**
+ * Bounds while the grip along the panel's top edge is dragged `dy` pixels (negative = up) from
+ * where the drag began. The bottom edge stays put, so the panel grows upward: a panel sitting on
+ * the taskbar has its free space above it, and the native top edge is only a few pixels tall
+ * because the header right below it moves the window. Held to the height limits, and the top
+ * never rises past the work area.
+ */
+export function topEdgeResize(start: Rectangle, dy: number, area: Rectangle): Rectangle {
+  const { minHeight, maxHeight } = heightLimits(area);
+  const bottom = start.y + start.height;
+  const wanted = Number.isFinite(dy) ? start.height - dy : start.height;
+  const height = Math.round(Math.max(minHeight, Math.min(wanted, maxHeight, bottom - area.y)));
+  return { x: start.x, y: bottom - height, width: start.width, height };
+}
+
 /**
  * Restore the chosen height while keeping the panel inside the work area. Without a saved
  * position the panel sits by the tray icon; with one it opens where the user left it, pulled
@@ -34,8 +55,7 @@ export function savedPosition(value: unknown): Point | null {
  */
 export function popupLayout(tray: Rectangle, area: Rectangle, preferredHeight: unknown, position: unknown = null) {
   const width = Math.max(1, Math.min(POPUP_WIDTH, area.width - MARGIN * 2));
-  const maxHeight = Math.max(1, area.height - MARGIN * 2);
-  const minHeight = Math.min(MIN_POPUP_HEIGHT, maxHeight);
+  const { minHeight, maxHeight } = heightLimits(area);
   const requested =
     typeof preferredHeight === "number" && Number.isFinite(preferredHeight) && preferredHeight > 0
       ? Math.round(preferredHeight)

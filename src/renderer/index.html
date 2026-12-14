@@ -61,6 +61,10 @@
     <!-- Outside both views: it must survive the list being rebuilt, and Settings being open. -->
     <div id="announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
+    <!-- After the header on purpose: Electron applies app regions in document order, so a no-drag
+         strip placed before the header's drag region would be painted over by it. -->
+    <div id="topGrip" title="Drag to resize" aria-hidden="true"></div>
+
     <script src="renderer.js"></script>
   </body>
 </html>
