@@ -20,7 +20,15 @@ import { pendingAlerts } from "./alerts.ts";
 import * as config from "./config.ts";
 import { demoResults } from "./demo.ts";
 import { ringIcon } from "./icon.ts";
-import { DEFAULT_POPUP_HEIGHT, POPUP_WIDTH, mergeCardOrder, orderCards, popupLayout, savedPosition } from "./popup.ts";
+import {
+  DEFAULT_POPUP_HEIGHT,
+  POPUP_WIDTH,
+  mergeCardOrder,
+  orderCards,
+  popupLayout,
+  savedPosition,
+  topEdgeResize,
+} from "./popup.ts";
 import { fetchAll, providers } from "./providers/index.ts";
 import type {
   AppConfig,
@@ -206,14 +214,7 @@ function createPopup(): void {
   // Windows emits this once a native edge drag ends, rather than for every pixel.
   popup.on("resized", () => {
     if (SCREENSHOT) return;
-    const { x, y, height } = popup.getBounds();
-    // Dragging the top edge moves the panel as well, so a parked panel keeps its new corner.
-    const position = cfg.popupPosition ? { x, y } : null;
-    if (cfg.popupHeight === height && cfg.popupPosition?.x === position?.x && cfg.popupPosition?.y === position?.y)
-      return;
-    cfg.popupHeight = height;
-    cfg.popupPosition = position;
-    config.save(cfg);
+    rememberSize();
   });
   // Likewise once a header drag ends. The panel opens where it was dropped from now on, pulled
   // back on screen first if it was let go half past an edge.
@@ -229,6 +230,18 @@ function createPopup(): void {
   screen.on("display-metrics-changed", () => {
     if (popup.isVisible()) positionPopup();
   });
+}
+
+/** Store the height the user resized the panel to, so it opens at that height again. */
+function rememberSize(): void {
+  const { x, y, height } = popup.getBounds();
+  // Dragging the top edge moves the panel as well, so a parked panel keeps its new corner.
+  const position = cfg.popupPosition ? { x, y } : null;
+  if (cfg.popupHeight === height && cfg.popupPosition?.x === position?.x && cfg.popupPosition?.y === position?.y)
+    return;
+  cfg.popupHeight = height;
+  cfg.popupPosition = position;
+  config.save(cfg);
 }
 
 function currentPopupLayout() {
@@ -727,6 +740,20 @@ ipcMain.handle("app:openExternal", (_e, url: string) => {
   if (/^https:\/\//.test(url)) void shell.openExternal(url);
 });
 ipcMain.handle("app:hide", () => popup.hide());
+// The grip along the panel's top edge. The bounds are worked out from where the drag began, not
+// from the window's current ones, so a move that arrives late or twice cannot make it creep.
+let topDragStart: Electron.Rectangle | null = null;
+ipcMain.on("panel:resizeFromTop", (_e, phase: unknown, dy: unknown) => {
+  if (phase === "start") {
+    topDragStart = popup.getBounds();
+  } else if (phase === "move" && topDragStart && typeof dy === "number") {
+    const area = screen.getDisplayMatching(topDragStart).workArea;
+    popup.setBounds(topEdgeResize(topDragStart, dy, area));
+  } else if (phase === "end" && topDragStart) {
+    topDragStart = null;
+    rememberSize();
+  }
+});
 // Deliberately not routed through config:set, which reschedules the timer, reapplies the
 // login item and fetches every provider - none of which a pin has anything to do with.
 ipcMain.handle("app:setPinned", (_e, pinned: boolean) => {

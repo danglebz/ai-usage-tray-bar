@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { mergeCardOrder, orderCards, popupLayout, savedPosition } from "./popup.ts";
+import { heightLimits, mergeCardOrder, orderCards, popupLayout, savedPosition, topEdgeResize } from "./popup.ts";
 
 const area = { x: 0, y: 0, width: 1920, height: 1040 };
 const tray = { x: 1860, y: 1040, width: 24, height: 40 };
@@ -91,4 +91,36 @@ it.each([undefined, null, "claude", 42, { 0: "claude" }])("ignores an order that
 
 it("drops non-string and duplicate ids from a saved order", () => {
   expect(mergeCardOrder(["codex", 7, null, "codex", "claude"], [])).toEqual(["codex", "claude"]);
+});
+
+// The case from the report: a panel parked just above the taskbar (work area 2560x1392) whose
+// bottom edge had nowhere to go, so it could not be made taller.
+const parked = { x: 2151, y: 738, width: 400, height: 645 };
+const wide = { x: 0, y: 0, width: 2560, height: 1392 };
+
+it("grows a panel upward when its top grip is dragged up, keeping the bottom edge in place", () => {
+  const bounds = topEdgeResize(parked, -300, wide);
+  expect(bounds).toEqual({ x: 2151, y: 438, width: 400, height: 945 });
+  expect(bounds.y + bounds.height).toBe(parked.y + parked.height);
+});
+
+it("shrinks it when the grip is dragged down, but not below the minimum height", () => {
+  expect(topEdgeResize(parked, 100, wide)).toEqual({ x: 2151, y: 838, width: 400, height: 545 });
+  expect(topEdgeResize(parked, 1000, wide).height).toBe(heightLimits(wide).minHeight);
+});
+
+it("stops at the maximum height", () => {
+  const tallest = topEdgeResize(parked, -5000, wide);
+  expect(tallest.height).toBe(heightLimits(wide).maxHeight);
+  expect(tallest.y + tallest.height).toBe(parked.y + parked.height);
+});
+
+it("never lifts the top past the work area", () => {
+  const high = { x: 2151, y: 400, width: 400, height: 500 };
+  expect(topEdgeResize(high, -5000, wide)).toEqual({ x: 2151, y: 0, width: 400, height: 900 });
+});
+
+it("ignores a delta that is not a finite number", () => {
+  expect(topEdgeResize(parked, Number.NaN, wide)).toEqual(parked);
+  expect(topEdgeResize(parked, Number.POSITIVE_INFINITY, wide)).toEqual(parked);
 });
