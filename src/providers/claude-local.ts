@@ -8,19 +8,51 @@ import { home, isObject, prop, str, walkFiles } from "./_util.ts";
 /** $ per million tokens: [input, output, cache_read, cache_write_5m, cache_write_1h]. */
 type Price = readonly [number, number, number, number, number];
 
-// Source: claude-api skill model table (2026-06). Unknown models fall back to Opus rates.
+// Source: the "Model pricing" table at https://platform.claude.com/docs/en/about-claude/pricing,
+// read 2026-12-14 (first-party Claude API rates). A model id takes the rates of its longest
+// listed prefix, so "claude-opus-5-5" is never priced as "claude-opus-5" and dated ids such as
+// "claude-sonnet-4-5-20250929" still match. Unknown models fall back to the current Opus.
 const PRICES: Record<string, Price> = {
+  "claude-fable-5-2": [8, 40, 0.2, 10, 16],
+  "claude-mythos-5-2": [8, 40, 0.2, 10, 16],
+  "claude-fable-5-1": [10, 50, 0.25, 12.5, 20],
+  "claude-mythos-5-1": [10, 50, 0.25, 12.5, 20],
+  "claude-fable-5": [10, 50, 1, 12.5, 20],
+  "claude-mythos-5": [10, 50, 1, 12.5, 20],
+  "claude-opus-5-5": [4, 20, 0.2, 5, 8],
   "claude-opus-5": [5, 25, 0.5, 6.25, 10],
   "claude-opus-4-8": [5, 25, 0.5, 6.25, 10],
   "claude-opus-4-7": [5, 25, 0.5, 6.25, 10],
   "claude-opus-4-6": [5, 25, 0.5, 6.25, 10],
+  "claude-opus-4-5": [5, 25, 0.5, 6.25, 10],
+  "claude-opus-4-1": [15, 75, 1.5, 18.75, 30],
+  "claude-opus-4": [15, 75, 1.5, 18.75, 30],
+  "claude-sonnet-5-5": [2, 10, 0.1, 2.5, 4],
   "claude-sonnet-5": [2, 10, 0.2, 2.5, 4],
   "claude-sonnet-4-6": [3, 15, 0.3, 3.75, 6],
+  "claude-sonnet-4-5": [3, 15, 0.3, 3.75, 6],
+  "claude-sonnet-4": [3, 15, 0.3, 3.75, 6],
+  "claude-haiku-5-5": [0.1, 0.5, 0.01, 0.125, 0.2],
   "claude-haiku-4-5": [1, 5, 0.1, 1.25, 2],
-  "claude-fable-5-1": [10, 50, 0.25, 12.5, 20],
-  "claude-fable-5": [10, 50, 1, 12.5, 20],
 };
-const FALLBACK_PRICE = PRICES["claude-opus-5"] as Price;
+const FALLBACK_PRICE = PRICES["claude-opus-5-5"] as Price;
+
+/**
+ * Models with a second rate card for long prompts. A request whose prompt (input, cache reads
+ * and cache writes together) is over `over` tokens pays `price` for all of its tokens.
+ */
+const LONG_PROMPT: Record<string, { over: number; price: Price }> = {
+  "claude-haiku-5-5": { over: 100_000, price: [0.5, 2.5, 0.05, 0.625, 1] },
+};
+
+/** The longest key of PRICES that `model` starts with. */
+function priceKey(model: string): string | undefined {
+  let best: string | undefined;
+  for (const k of Object.keys(PRICES)) {
+    if (model.startsWith(k) && k.length > (best?.length ?? 0)) best = k;
+  }
+  return best;
+}
 
 /** The `usage` object on an assistant line of a Claude Code session log. */
 export interface Usage {
@@ -31,25 +63,22 @@ export interface Usage {
   cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number };
 }
 
-export function priceFor(model: string): Price {
-  if (!model) return FALLBACK_PRICE;
-  const key = Object.keys(PRICES).find((k) => model.startsWith(k));
-  return (key && PRICES[key]) || FALLBACK_PRICE;
+/** Rates for `model`; `promptTokens` picks the long-prompt card where a model has one. */
+export function priceFor(model: string, promptTokens = 0): Price {
+  const key = priceKey(model);
+  if (!key) return FALLBACK_PRICE;
+  const long = LONG_PROMPT[key];
+  return long && promptTokens > long.over ? long.price : (PRICES[key] ?? FALLBACK_PRICE);
 }
 
 export function costOf(model: string, u: Usage): number {
-  const [inp, out, cr, cw5, cw1] = priceFor(model);
   const cc = u.cache_creation ?? {};
+  const input = u.input_tokens ?? 0;
+  const read = u.cache_read_input_tokens ?? 0;
   const w5 = cc.ephemeral_5m_input_tokens ?? u.cache_creation_input_tokens ?? 0;
   const w1 = cc.ephemeral_1h_input_tokens ?? 0;
-  return (
-    ((u.input_tokens ?? 0) * inp +
-      (u.output_tokens ?? 0) * out +
-      (u.cache_read_input_tokens ?? 0) * cr +
-      w5 * cw5 +
-      w1 * cw1) /
-    1e6
-  );
+  const [inp, out, cr, cw5, cw1] = priceFor(model, input + read + w5 + w1);
+  return (input * inp + (u.output_tokens ?? 0) * out + read * cr + w5 * cw5 + w1 * cw1) / 1e6;
 }
 
 export function tokensOf(u: Usage): number {
