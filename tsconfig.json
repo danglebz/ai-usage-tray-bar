@@ -1,5 +1,5 @@
 {
-  // Type-checks only. Nothing is compiled: Electron 44 (Node 24) and Node >= 22.18 strip
+  // Type-checks only. Nothing is compiled: Electron 45 (Node 24) and Node >= 22.18 strip
   // type annotations at load time, so the .ts files under src/ run as-is. That keeps the
   // launcher, electron-builder and `pnpm start` free of a build step, at the price of
   // erasable syntax only (no enums, namespaces or parameter properties).
