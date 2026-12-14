@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). From 0.1.1 on, release-please writes the entries below from the commit subjects — see [Releasing](README.md#releasing) rather than editing this file.
 
+## [0.1.6](https://github.com/danglebz/ai-usage-tray-bar/compare/v0.1.5...v0.1.6) (2026-12-14)
+
+
+### Internal
+
+* **deps-dev:** bump electron from 44.11.1 to 44.12.2 ([#42](https://github.com/danglebz/ai-usage-tray-bar/issues/42)) ([446ad27](https://github.com/danglebz/ai-usage-tray-bar/commit/446ad2759c706fa8e7c9a4a710887ee2a40fa3df))
+
 ## [0.1.5](https://github.com/danglebz/ai-usage-tray-bar/compare/v0.1.4...v0.1.5) (2026-12-14)
 
 
