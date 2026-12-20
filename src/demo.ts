@@ -97,7 +97,8 @@ export function demoResults(): ProviderResult[] {
       extras: [
         { label: "Month tokens (UTC)", value: "145,000" },
         { label: "Input / output", value: "120,000 / 25,000" },
-        { label: "Console credits remaining", value: "Not exposed by the Usage & Cost API" },
+        { label: "Billed before today", value: "$1.20" },
+        { label: "Today (estimate)", value: "$0.40" },
       ],
       fetchedAt,
     },
