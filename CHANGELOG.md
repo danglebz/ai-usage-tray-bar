@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). From 0.1.1 on, release-please writes the entries below from the commit subjects — see [Releasing](README.md#releasing) rather than editing this file.
 
+## [0.1.8](https://github.com/danglebz/ai-usage-tray-bar/compare/v0.1.7...v0.1.8) (2026-12-20)
+
+
+### Added
+
+* **claude-api:** rename the Claude Console card to Claude API and show it under Claude Code ([#57](https://github.com/danglebz/ai-usage-tray-bar/issues/57)) ([96fda11](https://github.com/danglebz/ai-usage-tray-bar/commit/96fda11aa885a28f3c422f15e2df0309cfc7707f))
+
+
+### Fixed
+
+* **claude-api:** include today's usage and drop the credit-balance line ([#58](https://github.com/danglebz/ai-usage-tray-bar/issues/58)) ([92c8d63](https://github.com/danglebz/ai-usage-tray-bar/commit/92c8d63183963acc00e77c9798c1117503df0245))
+* **claude:** show the local-log estimate only when the server's figures are unavailable ([#59](https://github.com/danglebz/ai-usage-tray-bar/issues/59)) ([8a30967](https://github.com/danglebz/ai-usage-tray-bar/commit/8a3096749bc168324e6755dbd3221db27b4b4a97))
+* **openai-api:** show month spend as a bar instead of month and today lines ([#60](https://github.com/danglebz/ai-usage-tray-bar/issues/60)) ([684d116](https://github.com/danglebz/ai-usage-tray-bar/commit/684d116e3af5cb25266ca8c83d77b781fddba978))
+* **panel:** hide the card list's scrollbar and drop the last card's extra margin ([#61](https://github.com/danglebz/ai-usage-tray-bar/issues/61)) ([d7ed530](https://github.com/danglebz/ai-usage-tray-bar/commit/d7ed530b098f88e86a7752489cd57d68e8d6f426))
+
+
+### Internal
+
+* **deps-dev:** bump the dev-tooling group with 3 updates ([#55](https://github.com/danglebz/ai-usage-tray-bar/issues/55)) ([8bfd256](https://github.com/danglebz/ai-usage-tray-bar/commit/8bfd2560a3eae2b08e6f48da21d9a7d4317439f5))
+
 ## [0.1.7](https://github.com/danglebz/ai-usage-tray-bar/compare/v0.1.6...v0.1.7) (2026-12-14)
 
 
