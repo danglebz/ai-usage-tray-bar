@@ -193,8 +193,12 @@ main::-webkit-scrollbar {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 10px 12px 12px;
   margin-bottom: 8px;
+}
+/* The bottom inset matches the sides: the last row's own margin would otherwise add to it. */
+.card > :last-child {
+  margin-bottom: 0;
 }
 /* main's bottom padding already spaces the last card; its margin on top only made the list a
    few pixels taller than a panel that otherwise fits, which brought up the scrollbar. */
