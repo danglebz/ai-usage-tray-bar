@@ -7,12 +7,13 @@
 // Verified against a live 200 response on 2026-12-14: `amount.value` is a number in USD
 // (`currency: "usd"`), buckets start at UTC midnight (so today's bucket is matched on that),
 // `line_item` is null without group_by, and a month fits in one page (`has_more: false`).
-// The sums matched the card: $0.4702 month to date, $0.1033 today.
+// The sums matched the card: $0.4702 month to date.
 // Needs an Admin API key (platform.openai.com → Organization → Admin keys).
-// Optional config.monthlyBudget (USD) turns spend into a percent bar.
+// Optional config.monthlyBudget (USD) is a local target that turns spend into a percent bar.
 
-import type { Extra, Provider, ProviderConfig, Snapshot } from "../types.ts";
-import { extra, fetchJson, isObject, monthStart, num, prop, snap, usd, win } from "./_util.ts";
+import type { Provider, ProviderConfig, Snapshot } from "../types.ts";
+import { monthlyProgress } from "./_progress.ts";
+import { fetchJson, isObject, monthStart, num, prop, snap, usd } from "./_util.ts";
 
 async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
   const key = config.adminKey || process.env.OPENAI_ADMIN_KEY;
@@ -34,27 +35,19 @@ async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
   if (!res.ok || !isObject(res.json)) return snap.error(`HTTP ${res.status} from /organization/costs`);
 
   let spend = 0;
-  let today = 0;
-  const dayStart = Math.floor(Date.now() / 1000 / 86400) * 86400;
   const buckets: unknown[] = Array.isArray(res.json.data) ? res.json.data : [];
   for (const bucket of buckets) {
     const results: unknown[] = Array.isArray(prop(bucket, "results")) ? (prop(bucket, "results") as unknown[]) : [];
-    for (const r of results) {
-      const v = num(prop(prop(r, "amount"), "value")) ?? 0;
-      spend += v;
-      if (prop(bucket, "start_time") === dayStart) today += v;
-    }
+    for (const r of results) spend += num(prop(prop(r, "amount"), "value")) ?? 0;
   }
-  const budget = Number(config.monthlyBudget) || 0;
-  const windows =
-    budget > 0
-      ? [win("Monthly budget", (spend / budget) * 100, null, { detail: `${usd(spend)} / ${usd(budget)}` })]
-      : [];
-  const extras: Extra[] = [extra("Month to date", usd(spend)), extra("Today (UTC)", usd(today))];
-  if (res.json.has_more) extras.push(extra("Note", "more pages not fetched"));
-  return snap.ok({ windows, extras });
+  // A month fits in one page; if it ever does not, the partial sum is not shown as the total.
+  if (res.json.has_more)
+    return snap.ok({
+      windows: [monthlyProgress("Month spend (UTC)", null, config.monthlyBudget, usd)],
+      message: "The costs report has more pages than were fetched, so no month total is shown.",
+    });
+  return snap.ok({ windows: [monthlyProgress("Month spend (UTC)", spend, config.monthlyBudget, usd)] });
 }
-
 const provider: Provider = {
   id: "openai-api",
   name: "OpenAI API",
@@ -71,7 +64,8 @@ const provider: Provider = {
     },
     {
       key: "monthlyBudget",
-      label: "Monthly budget in USD — optional, draws the bar",
+      label: "Monthly spend target (USD)",
+      help: "Local progress target. Does not change billing or spending limits.",
       placeholder: "50",
       secret: false,
     },
