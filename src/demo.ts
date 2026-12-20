@@ -95,10 +95,7 @@ export function demoResults(): ProviderResult[] {
         win("Weekly (all models)", 68, fromNow(3 * DAY + 4 * HOUR)),
         win("Weekly (Opus)", 91, fromNow(3 * DAY + 4 * HOUR)),
       ],
-      extras: [
-        { label: "Local 5h", value: "12.4M tok · ~$9.80" },
-        { label: "Local 7d", value: "210.6M tok · ~$168.20" },
-      ],
+      extras: [],
       fetchedAt,
     },
     {
