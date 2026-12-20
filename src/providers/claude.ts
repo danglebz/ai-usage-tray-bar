@@ -179,7 +179,7 @@ async function fetchUsage(): Promise<Snapshot> {
     const value = `${num(xu.utilization) ?? 0}% of ${xu.monthly_limit ?? "?"} ${str(xu.currency) ?? ""}`.trim();
     extras.push(extra("Extra usage", value));
   }
-  extras.push(...localExtras());
+  // The local-log estimate only stands in when the server's figures are unavailable.
 
   // The server sent a meter list (not null) that yields no usable row, e.g. [] or [null]:
   // this plan has no limits to show, so say so instead of leaving an empty card.

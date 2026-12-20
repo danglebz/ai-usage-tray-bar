@@ -197,11 +197,18 @@ describe("provider.fetch", () => {
     expect(result.message).toBe("No usage limits reported for this plan.");
   });
 
-  it("still labels the plan and keeps the local-log lines when limits is empty", async () => {
+  it("still labels the plan and leaves out the local-log lines when limits is empty", async () => {
     vi.mocked(readJson).mockReturnValue(credentials({ subscriptionType: "ultra" }));
     respond({ limits: [] });
     const result = await provider.fetch({});
     expect(result.plan).toBe("Ultra");
+    expect(result.extras).toEqual([]);
+  });
+
+  it("shows the local-log estimate only when the server rejects the token", async () => {
+    vi.mocked(readJson).mockReturnValue(credentials({ subscriptionType: "max" }));
+    respond({}, 401);
+    const result = await provider.fetch({});
     expect(result.extras.map((e) => e.label)).toEqual(["Local 5h", "Local 7d"]);
   });
 
