@@ -22,7 +22,7 @@ body:
         - fal.ai
         - OpenRouter
         - Vast.ai
-        - Claude Console
+        - Claude API
         - OpenAI API
     validations:
       required: true
@@ -44,7 +44,7 @@ body:
     id: probe
     attributes:
       label: Output of `pnpm probe <provider-id>`
-      description: The terminal probe prints the same snapshot without the GUI. The ids are claude, codex, copilot, gemini, google-veo, google-gemini, fal, openrouter, vast, anthropic-api (Claude Console) and openai-api. Check it for tokens and account emails before pasting.
+      description: The terminal probe prints the same snapshot without the GUI. The ids are claude, codex, copilot, gemini, google-veo, google-gemini, fal, openrouter, vast, anthropic-api (Claude API) and openai-api. Check it for tokens and account emails before pasting.
       render: text
   - type: input
     id: version

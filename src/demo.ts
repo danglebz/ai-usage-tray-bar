@@ -71,19 +71,6 @@ export function demoResults(): ProviderResult[] {
       fetchedAt,
     },
     {
-      id: "anthropic-api",
-      name: "Claude Console",
-      ms: 300,
-      status: "ok",
-      windows: [monthlyProgress("Month spend (UTC)", 1.6, 10, usd)],
-      extras: [
-        { label: "Month tokens (UTC)", value: "145,000" },
-        { label: "Input / output", value: "120,000 / 25,000" },
-        { label: "Console credits remaining", value: "Not exposed by the Usage & Cost API" },
-      ],
-      fetchedAt,
-    },
-    {
       id: "claude",
       name: "Claude Code",
       ms: 412,
@@ -98,6 +85,19 @@ export function demoResults(): ProviderResult[] {
       extras: [
         { label: "Local 5h", value: "12.4M tok · ~$9.80" },
         { label: "Local 7d", value: "210.6M tok · ~$168.20" },
+      ],
+      fetchedAt,
+    },
+    {
+      id: "anthropic-api",
+      name: "Claude API",
+      ms: 300,
+      status: "ok",
+      windows: [monthlyProgress("Month spend (UTC)", 1.6, 10, usd)],
+      extras: [
+        { label: "Month tokens (UTC)", value: "145,000" },
+        { label: "Input / output", value: "120,000 / 25,000" },
+        { label: "Console credits remaining", value: "Not exposed by the Usage & Cost API" },
       ],
       fetchedAt,
     },
