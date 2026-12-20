@@ -181,12 +181,12 @@ main {
   overflow-y: auto;
   padding: 0 12px 12px;
 }
-main::-webkit-scrollbar {
-  width: 8px;
+/* No visible scrollbar: the list still scrolls by wheel, touchpad and keyboard. */
+main {
+  scrollbar-width: none;
 }
-main::-webkit-scrollbar-thumb {
-  background: var(--track);
-  border-radius: 4px;
+main::-webkit-scrollbar {
+  display: none;
 }
 
 .card {
@@ -195,6 +195,11 @@ main::-webkit-scrollbar-thumb {
   border-radius: 8px;
   padding: 10px 12px;
   margin-bottom: 8px;
+}
+/* main's bottom padding already spaces the last card; its margin on top only made the list a
+   few pixels taller than a panel that otherwise fits, which brought up the scrollbar. */
+main > .card:last-child {
+  margin-bottom: 0;
 }
 /* Cards reorder by drag and drop; the one being dragged leaves a dashed gap where it will land. */
 .card[draggable="true"] {
