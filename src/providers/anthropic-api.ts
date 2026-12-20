@@ -51,32 +51,23 @@ function number(value: unknown): number {
     throw new BillingConfigError("Claude Console returned an invalid usage amount.");
   return Number(value);
 }
-interface Tokens {
-  input: number;
-  output: number;
-  cached: number;
-  /** List-price USD, only meaningful for rows grouped by model. */
-  cost: number;
-}
-function sumTokens(rows: unknown[]): Tokens {
-  const sum: Tokens = { input: 0, output: 0, cached: 0, cost: 0 };
+/** Today's spend at list prices, from message-report rows grouped by model. */
+function estimateCost(rows: unknown[]): number {
+  let cost = 0;
   for (const row of rows) {
-    const uncached = number(prop(row, "uncached_input_tokens"));
-    const read = number(prop(row, "cache_read_input_tokens") ?? 0);
     const created = prop(row, "cache_creation");
-    const write1h = number(prop(created, "ephemeral_1h_input_tokens") ?? 0);
-    const write5m = number(prop(created, "ephemeral_5m_input_tokens") ?? 0);
-    const output = number(prop(row, "output_tokens"));
-    sum.input += uncached + read + write1h + write5m;
-    sum.output += output;
-    sum.cached += read + write1h + write5m;
     // Base rates: the report sums many requests, so a per-request long-prompt rate cannot be told apart.
     const [inp, out, cr, cw5, cw1] = priceFor(str(prop(row, "model")) ?? "");
-    sum.cost += (uncached * inp + output * out + read * cr + write5m * cw5 + write1h * cw1) / 1e6;
+    cost +=
+      (number(prop(row, "uncached_input_tokens")) * inp +
+        number(prop(row, "output_tokens")) * out +
+        number(prop(row, "cache_read_input_tokens") ?? 0) * cr +
+        number(prop(created, "ephemeral_5m_input_tokens") ?? 0) * cw5 +
+        number(prop(created, "ephemeral_1h_input_tokens") ?? 0) * cw1) /
+      1e6;
   }
-  return sum;
+  return cost;
 }
-const count = (n: number) => n.toLocaleString("en-US");
 async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
   try {
     const key = config.adminKey || billingEnvironment(config).ANTHROPIC_ADMIN_KEY;
@@ -87,13 +78,11 @@ async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
     const now = new Date();
     const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
     const month = monthStart().iso;
-    // Whole days before today; on the 1st there are none.
-    const days = { starting_at: month, ending_at: today, bucket_width: "1d", limit: "31" };
-    const pastDays = (endpoint: string) =>
-      month < today ? report(key, endpoint, days) : Promise.resolve<unknown[]>([]);
-    const [cost, usage, todayUsage] = await Promise.allSettled([
-      pastDays("cost_report"),
-      pastDays("usage_report/messages"),
+    const [cost, todayUsage] = await Promise.allSettled([
+      // Whole days before today; on the 1st there are none.
+      month < today
+        ? report(key, "cost_report", { starting_at: month, ending_at: today, bucket_width: "1d", limit: "31" })
+        : Promise.resolve<unknown[]>([]),
       report(key, "usage_report/messages", {
         starting_at: today,
         ending_at: now.toISOString(),
@@ -102,8 +91,8 @@ async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
         "group_by[]": "model",
       }),
     ]);
-    if (cost.status === "rejected" && usage.status === "rejected" && todayUsage.status === "rejected") {
-      const reportsDenied = [cost.reason, usage.reason].every(
+    if (cost.status === "rejected" && todayUsage.status === "rejected") {
+      const reportsDenied = [cost.reason, todayUsage.reason].every(
         (reason: unknown) => reason instanceof BillingConfigError && reason.message.includes("HTTP 403"),
       );
       if (reportsDenied) {
@@ -122,34 +111,24 @@ async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
           : "Could not read Claude Console. Check credentials and connectivity.";
       return /HTTP (401|403)/.test(message) ? snap.notConfigured(message) : snap.error(message);
     }
-    const past = usage.status === "fulfilled" ? sumTokens(usage.value) : null;
-    const todayTokens = todayUsage.status === "fulfilled" ? sumTokens(todayUsage.value) : null;
     const extras: Extra[] = [];
-    if (past && todayTokens) {
-      const input = past.input + todayTokens.input;
-      const output = past.output + todayTokens.output;
-      extras.push(
-        extra("Month tokens (UTC)", count(input + output)),
-        extra("Input / output", `${count(input)} / ${count(output)}`),
-        extra("Cached input (included)", count(past.cached + todayTokens.cached)),
-      );
-    } else extras.push(extra("Month tokens", "Unavailable; report access failed"));
     const billed =
       cost.status === "fulfilled"
         ? cost.value.reduce<number>((sum, row) => sum + number(prop(row, "amount")) / 100, 0)
         : null;
+    const todayCost = todayUsage.status === "fulfilled" ? estimateCost(todayUsage.value) : null;
     let spend: number | null = null;
-    if (billed !== null && todayTokens) {
-      spend = billed + todayTokens.cost;
-      extras.push(extra("Billed before today", usd(billed)), extra("Today (estimate)", usd(todayTokens.cost)));
+    if (billed !== null && todayCost !== null) {
+      spend = billed + todayCost;
+      extras.push(extra("Billed before today", usd(billed)), extra("Today (estimate)", usd(todayCost)));
     } else if (billed !== null) {
       spend = billed;
       extras.push(extra("Today", "Unavailable; month spend excludes it"));
-    }
+    } else if (todayCost !== null) extras.push(extra("Today (estimate)", usd(todayCost)));
     return snap.ok({
       windows: [monthlyProgress("Month spend (UTC)", spend, config.monthlyBudget, usd)],
       extras,
-      ...(cost.status === "rejected" || usage.status === "rejected" || todayUsage.status === "rejected"
+      ...(cost.status === "rejected" || todayUsage.status === "rejected"
         ? { message: "Only part of the Console report was accessible. Unavailable figures are not shown as zero." }
         : {}),
     });

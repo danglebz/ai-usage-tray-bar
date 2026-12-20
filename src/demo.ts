@@ -95,8 +95,6 @@ export function demoResults(): ProviderResult[] {
       status: "ok",
       windows: [monthlyProgress("Month spend (UTC)", 1.6, 10, usd)],
       extras: [
-        { label: "Month tokens (UTC)", value: "145,000" },
-        { label: "Input / output", value: "120,000 / 25,000" },
         { label: "Billed before today", value: "$1.20" },
         { label: "Today (estimate)", value: "$0.40" },
       ],

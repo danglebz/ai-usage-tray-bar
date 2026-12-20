@@ -23,16 +23,19 @@ const hourly = (url: unknown) => String(url).includes("bucket_width=1h");
 // Mid-month, so the whole-day reports are requested.
 beforeEach(() => vi.useFakeTimers({ now: new Date("2026-12-20T08:00:00Z"), toFake: ["Date"] }));
 afterEach(() => vi.useRealTimers());
-it("includes all cache tokens and converts cents without claiming a credit balance", async () => {
+it("converts cents and shows only spend lines, no token counts or credit balance", async () => {
   vi.mocked(fetch).mockImplementation(async (url) =>
     Response.json(hourly(url) ? empty : String(url).includes("cost_report") ? cost : usage),
   );
   const result = await provider.fetch({ adminKey: "test", monthlyBudget: 5, envFile: "C:/missing/.env" });
-  expect(result.extras).toContainEqual({ label: "Month tokens (UTC)", value: "165" });
   expect(result.windows[0]?.detail).toBe("$1.25 / $5.00 · $3.75 left");
+  expect(result.extras).toEqual([
+    { label: "Billed before today", value: "$1.25" },
+    { label: "Today (estimate)", value: "$0.00" },
+  ]);
   expect(result.windows[0]?.percent).toBe(25);
   expect(result.message).toBeUndefined();
-  expect(JSON.stringify(result)).not.toContain("credits remaining");
+  expect(JSON.stringify(result)).not.toMatch(/credits remaining|tokens/i);
 });
 it("adds today's hourly tokens and their list-price estimate, since daily buckets stop at midnight UTC", async () => {
   const today = {
@@ -61,9 +64,8 @@ it("adds today's hourly tokens and their list-price estimate, since daily bucket
   expect(result.extras).toContainEqual({ label: "Today (estimate)", value: "$6.20" });
   expect(result.extras).toContainEqual({ label: "Billed before today", value: "$1.25" });
   expect(result.windows[0]?.detail).toContain("$7.45 used");
-  expect(result.extras).toContainEqual({ label: "Month tokens (UTC)", value: "2,100,165" });
   const daily = urls.filter((u) => u.includes("bucket_width=1d"));
-  expect(daily).toHaveLength(2);
+  expect(daily).toHaveLength(1);
   for (const u of daily) expect(u).toContain("ending_at=2026-12-20T00%3A00%3A00.000Z");
   expect(urls.find(hourly)).toContain("group_by%5B%5D=model");
 });
@@ -98,13 +100,13 @@ it("explains that a workspace key cannot read reports on HTTP 401", async () => 
   expect(result.message).toContain("Workspace-scoped");
   expect(JSON.stringify(result)).not.toContain("secret");
 });
-it("retains spend when token-report access fails", async () => {
+it("retains spend when the token report is denied", async () => {
   vi.mocked(fetch).mockImplementation(async (url) =>
     String(url).includes("cost_report") ? Response.json(cost) : new Response("secret", { status: 403 }),
   );
   const result = await provider.fetch({ adminKey: "test" });
   expect(result.status).toBe("ok");
-  expect(result.extras).toContainEqual({ label: "Month tokens", value: "Unavailable; report access failed" });
+  expect(result.extras).toContainEqual({ label: "Today", value: "Unavailable; month spend excludes it" });
 });
 it("fetches all cost pages", async () => {
   vi.mocked(fetch).mockImplementation(async (url) =>
