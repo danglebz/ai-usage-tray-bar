@@ -8,11 +8,13 @@
 - Ownership:
   - frontend: `src/renderer/**`, `src/popup.ts`, `src/icon.ts`, `assets/**`, `scripts/**` (except `scripts/smoke.ts`, which is sre's), `docs/screenshot.png`
   - backend: `src/main.ts`, `src/preload.cjs`, `src/config.ts`, `src/types.ts` (shared contract: tell frontend when it changes), `src/alerts.ts`, `src/cli.ts`, `src/demo.ts`, `src/providers/**`
-  - qa: `src/**/*.test.ts`
+  - qa: none yet (no acceptance or e2e suite; unit tests such as `src/**/*.test.ts` belong to the owner of the code next to them). qa reviews changes and runs the suites.
   - sre: `.github/workflows/**`, `.github/dependabot.yml`, `release-please-config.json`, `.release-please-manifest.json`, the `scripts` and `build` fields of `package.json`, `pnpm-workspace.yaml`, `tsconfig*.json`, `eslint.config.js`, `.prettierrc.json`, `commitlint.config.js`, `.husky/**`, `Makefile`, `Start AI Usage Tray.cmd`, `.claude/dod.sh`, `scripts/smoke.ts` (an explicit exception to `scripts/**` being frontend's)
   - tech-writer: `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE.md`
 - Environments: local `pnpm start` on Windows · staging none · prod: GitHub Releases of danglebz/ai-usage-tray-bar (the portable exe), cut by merging the release-please PR (prod changes need human approval)
 - Docs live in: README.md (install, use, development, layout, adding a provider, releasing), CONTRIBUTING.md, SECURITY.md (stored keys, outbound hosts). release-please writes CHANGELOG.md.
+- Glossary: `GLOSSARY.md` (created by /team-feature on the first settled term; domain terms, the lead updates it in /team-feature) · ADRs: `docs/adr/` (tech-writer)
+- Design: `DESIGN.md` (created by /team-feature or /team-consistency; component, copy and vocabulary rules, ux and frontend follow it)
 - Project rules:
   - Releases are human-only. Agents never merge the release-please PR, push a `v*` tag, or dispatch `release.yml`.
   - Probe every Electron bump under Windows Smart App Control before merging it: start the new `electron.exe` on this machine, where Smart App Control is enforced (`pnpm smoke`, or the probe in the comment in `.github/dependabot.yml`; CI cannot catch this). Never merge one that is blocked. Dependabot ignores Electron majors for the same reason.
