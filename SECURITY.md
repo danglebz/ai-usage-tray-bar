@@ -21,7 +21,7 @@
 - **Vast.ai invoice text.** An invoice description carries the card's last digits ("Automatic Billing from VISA …"). The app keeps only the word "automatic" or "manual" from it. The description and the digits are never shown, stored or logged.
 - The panel runs in a sandboxed, context-isolated renderer with a strict CSP. Secrets are masked before they cross the IPC bridge; the renderer never sees a key.
 - **Outbound requests** go to the vendors listed in the README and nowhere else. There is no telemetry. The hosts are:
-  - `api.anthropic.com` (Claude Code, Claude Console)
+  - `api.anthropic.com` (Claude Code, Claude API)
   - `chatgpt.com` (Codex CLI)
   - `api.openai.com` (OpenAI API)
   - `api.github.com` (GitHub Copilot)

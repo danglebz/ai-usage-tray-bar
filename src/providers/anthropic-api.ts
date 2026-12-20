@@ -122,7 +122,7 @@ async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
 }
 const provider: Provider = {
   id: "anthropic-api",
-  name: "Claude Console",
+  name: "Claude API",
   fetch: fetchUsage,
   needsConfig: [
     {

@@ -15,6 +15,7 @@ import vast from "./vast.ts";
 
 export const providers: readonly Provider[] = [
   claude,
+  anthropicApi,
   codex,
   copilot,
   gemini,
@@ -23,7 +24,6 @@ export const providers: readonly Provider[] = [
   fal,
   openrouter,
   vast,
-  anthropicApi,
   openaiApi,
 ];
 
