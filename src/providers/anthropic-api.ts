@@ -5,10 +5,10 @@
 // also takes 1h buckets (used for today, grouped by model); the cost report rejects them with
 // HTTP 400, so today's spend is estimated from those tokens at list prices (claude-local.ts).
 // A personal key scoped to one workspace gets HTTP 401 on both reports.
-import type { Extra, Provider, ProviderConfig, Snapshot } from "../types.ts";
+import type { Provider, ProviderConfig, Snapshot } from "../types.ts";
 import { BillingConfigError, billingEnvironment, billingJson } from "./_billing.ts";
 import { monthlyProgress } from "./_progress.ts";
-import { extra, isObject, monthStart, prop, snap, str, usd } from "./_util.ts";
+import { isObject, monthStart, prop, snap, str, usd } from "./_util.ts";
 import { priceFor } from "./claude-local.ts";
 
 function headers(key: string): Record<string, string> {
@@ -111,26 +111,21 @@ async function fetchUsage(config: ProviderConfig): Promise<Snapshot> {
           : "Could not read Claude Console. Check credentials and connectivity.";
       return /HTTP (401|403)/.test(message) ? snap.notConfigured(message) : snap.error(message);
     }
-    const extras: Extra[] = [];
-    const billed =
+    // Billed whole days plus today's estimate. Without the billed part there is no month total;
+    // without today's part the total is billed days only, and the message says so.
+    const spend =
       cost.status === "fulfilled"
-        ? cost.value.reduce<number>((sum, row) => sum + number(prop(row, "amount")) / 100, 0)
+        ? cost.value.reduce<number>((sum, row) => sum + number(prop(row, "amount")) / 100, 0) +
+          (todayUsage.status === "fulfilled" ? estimateCost(todayUsage.value) : 0)
         : null;
-    const todayCost = todayUsage.status === "fulfilled" ? estimateCost(todayUsage.value) : null;
-    let spend: number | null = null;
-    if (billed !== null && todayCost !== null) {
-      spend = billed + todayCost;
-      extras.push(extra("Billed before today", usd(billed)), extra("Today (estimate)", usd(todayCost)));
-    } else if (billed !== null) {
-      spend = billed;
-      extras.push(extra("Today", "Unavailable; month spend excludes it"));
-    } else if (todayCost !== null) extras.push(extra("Today (estimate)", usd(todayCost)));
     return snap.ok({
       windows: [monthlyProgress("Month spend (UTC)", spend, config.monthlyBudget, usd)],
-      extras,
-      ...(cost.status === "rejected" || todayUsage.status === "rejected"
-        ? { message: "Only part of the Console report was accessible. Unavailable figures are not shown as zero." }
-        : {}),
+      extras: [],
+      ...(cost.status === "rejected"
+        ? { message: "Billed spend was unavailable, so no month total is shown." }
+        : todayUsage.status === "rejected"
+          ? { message: "Today's usage was unavailable; month spend covers billed days only." }
+          : {}),
     });
   } catch (error) {
     return snap.error(

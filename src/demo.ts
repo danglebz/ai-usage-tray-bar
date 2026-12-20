@@ -94,10 +94,7 @@ export function demoResults(): ProviderResult[] {
       ms: 300,
       status: "ok",
       windows: [monthlyProgress("Month spend (UTC)", 1.6, 10, usd)],
-      extras: [
-        { label: "Billed before today", value: "$1.20" },
-        { label: "Today (estimate)", value: "$0.40" },
-      ],
+      extras: [],
       fetchedAt,
     },
     {

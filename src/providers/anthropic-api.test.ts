@@ -23,16 +23,13 @@ const hourly = (url: unknown) => String(url).includes("bucket_width=1h");
 // Mid-month, so the whole-day reports are requested.
 beforeEach(() => vi.useFakeTimers({ now: new Date("2026-12-20T08:00:00Z"), toFake: ["Date"] }));
 afterEach(() => vi.useRealTimers());
-it("converts cents and shows only spend lines, no token counts or credit balance", async () => {
+it("converts cents and shows only the spend bar, no extra lines", async () => {
   vi.mocked(fetch).mockImplementation(async (url) =>
     Response.json(hourly(url) ? empty : String(url).includes("cost_report") ? cost : usage),
   );
   const result = await provider.fetch({ adminKey: "test", monthlyBudget: 5, envFile: "C:/missing/.env" });
   expect(result.windows[0]?.detail).toBe("$1.25 / $5.00 · $3.75 left");
-  expect(result.extras).toEqual([
-    { label: "Billed before today", value: "$1.25" },
-    { label: "Today (estimate)", value: "$0.00" },
-  ]);
+  expect(result.extras).toEqual([]);
   expect(result.windows[0]?.percent).toBe(25);
   expect(result.message).toBeUndefined();
   expect(JSON.stringify(result)).not.toMatch(/credits remaining|tokens/i);
@@ -61,8 +58,6 @@ it("adds today's hourly tokens and their list-price estimate, since daily bucket
   });
   const result = await provider.fetch({ adminKey: "test" });
   // Opus 5.5 at $4 in, $20 out, $0.20 cache read per million: 4 + 2 + 0.2.
-  expect(result.extras).toContainEqual({ label: "Today (estimate)", value: "$6.20" });
-  expect(result.extras).toContainEqual({ label: "Billed before today", value: "$1.25" });
   expect(result.windows[0]?.detail).toContain("$7.45 used");
   const daily = urls.filter((u) => u.includes("bucket_width=1d"));
   expect(daily).toHaveLength(1);
@@ -78,7 +73,7 @@ it("keeps billed spend and says today is missing when the hourly report fails", 
   const result = await provider.fetch({ adminKey: "test" });
   expect(result.status).toBe("ok");
   expect(result.windows[0]?.detail).toContain("$1.25 used");
-  expect(result.extras).toContainEqual({ label: "Today", value: "Unavailable; month spend excludes it" });
+  expect(result.message).toContain("billed days only");
   expect(JSON.stringify(result)).not.toContain("secret");
 });
 it("asks only for today on the first day of the month", async () => {
@@ -106,7 +101,7 @@ it("retains spend when the token report is denied", async () => {
   );
   const result = await provider.fetch({ adminKey: "test" });
   expect(result.status).toBe("ok");
-  expect(result.extras).toContainEqual({ label: "Today", value: "Unavailable; month spend excludes it" });
+  expect(result.message).toContain("billed days only");
 });
 it("fetches all cost pages", async () => {
   vi.mocked(fetch).mockImplementation(async (url) =>
